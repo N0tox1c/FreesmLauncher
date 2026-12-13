@@ -29,6 +29,7 @@ class ClaimAccount : public LaunchStep {
     bool canAbort() const override { return false; }
 
    private:
-    std::unique_ptr<UseLock> lock;
+    // Destroy the lock before releasing the account that it references.
     MinecraftAccountPtr m_account;
+    std::unique_ptr<UseLock> lock;
 };

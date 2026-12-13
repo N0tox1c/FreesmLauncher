@@ -42,12 +42,12 @@
 #include <QPair>
 #include <QPixmap>
 #include <QString>
+#include <QUuid>
 
 #include "AccountData.h"
 #include "AuthSession.h"
 #include "QObjectPtr.h"
 #include "Usable.h"
-#include "minecraft/auth/AuthFlow.h"
 
 class SettingsObject;
 class Task;
@@ -56,25 +56,7 @@ class MinecraftAccount;
 using MinecraftAccountPtr = shared_qobject_ptr<MinecraftAccount>;
 Q_DECLARE_METATYPE(MinecraftAccountPtr)
 
-/**
- * A profile within someone's Mojang account.
- *
- * Currently, the profile system has not been implemented by Mojang yet,
- * but we might as well add some things for it in Prism Launcher right now so
- * we don't have to rip the code to pieces to add it later.
- */
-struct AccountProfile {
-    QString id;
-    QString name;
-    bool legacy;
-};
-
-/**
- * Object that stores information about a certain Mojang account.
- *
- * Said information may include things such as that account's username, client token, and access
- * token if the user chose to stay logged in.
- */
+/** Local player profile; no remote authentication credentials. */
 class MinecraftAccount : public QObject, public Usable {
     Q_OBJECT
    public: /* construction */
@@ -84,16 +66,11 @@ class MinecraftAccount : public QObject, public Usable {
     //! Default constructor
     explicit MinecraftAccount(QObject* parent = 0);
 
-    static MinecraftAccountPtr createBlankMSA();
 
+    static bool isUsableLocalName(const QString& username);
     static MinecraftAccountPtr createOffline(const QString& username);
 
-    static MinecraftAccountPtr createBlankElyby();
 
-    static MinecraftAccountPtr createCustom(const QString& login,
-                                            const QString& authUrl,
-                                            const QString& loginUrl,
-                                            const QString& refreshUrl);
 
     static MinecraftAccountPtr loadFromJsonV3(const QJsonObject& json);
 
@@ -101,14 +78,6 @@ class MinecraftAccount : public QObject, public Usable {
 
     //! Saves a MinecraftAccount to a JSON object and returns it.
     QJsonObject saveToJson() const;
-
-   public: /* manipulation */
-    shared_qobject_ptr<AuthFlow> login(bool useDeviceCode = false);
-    shared_qobject_ptr<AuthFlow> login(QString password);
-
-    shared_qobject_ptr<AuthFlow> refresh();
-
-    shared_qobject_ptr<AuthFlow> currentTask();
 
    public: /* queries */
     QString internalId() const { return data.internalId; }
@@ -125,47 +94,12 @@ class MinecraftAccount : public QObject, public Usable {
 
     AccountType accountType() const noexcept { return data.type; }
 
-    bool ownsMinecraft() const { return data.type != AccountType::MSA || data.minecraftEntitlement.ownsMinecraft; }
 
     bool hasProfile() const { return data.profileId().size() != 0; }
 
-    QString typeString() const
-    {
-        switch (data.type) {
-            case AccountType::MSA: {
-                return "msa";
-            } break;
-            case AccountType::Offline: {
-                return "offline";
-            } break;
-            case AccountType::Elyby: {
-                return "elyby";
-            } break;
-            case AccountType::Custom: {
-                return "custom";
-            } break;
-            default: {
-                return "unknown";
-            }
-        }
-    }
+    QString typeString() const { return QStringLiteral("offline"); }
 
-    QString sessionTypeString() const
-    {
-        switch (data.type) {
-            case AccountType::MSA:
-            case AccountType::Elyby:
-            case AccountType::Custom: {
-                return "msa";
-            }
-            case AccountType::Offline: {
-                return "offline";
-            }
-            default: {
-                return "unknown";
-            }
-        }
-    }
+    QString sessionTypeString() const { return QStringLiteral("offline"); }
 
     QPixmap getFace(int width = 64, int height = 64) const;
 
@@ -195,14 +129,9 @@ class MinecraftAccount : public QObject, public Usable {
    protected: /* variables */
     AccountData data;
 
-    // current task we are executing here
-    shared_qobject_ptr<AuthFlow> m_currentTask;
 
    protected: /* methods */
     void incrementUses() override;
     void decrementUses() override;
 
-   private slots:
-    void authSucceeded();
-    void authFailed(QString reason);
 };

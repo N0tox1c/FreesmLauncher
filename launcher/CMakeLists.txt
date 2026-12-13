@@ -212,44 +212,14 @@ set(MINECRAFT_SOURCES
     minecraft/auth/AccountIdentifier.h
     minecraft/auth/AuthSession.cpp
     minecraft/auth/AuthSession.h
-    minecraft/auth/AuthStep.h
     minecraft/auth/MinecraftAccount.cpp
     minecraft/auth/MinecraftAccount.h
-    minecraft/auth/Parsers.cpp
-    minecraft/auth/Parsers.h
 
-    minecraft/auth/AuthFlow.cpp
-    minecraft/auth/AuthFlow.h
 
-    minecraft/auth/OAuth2ServerInfo.h
 
-    minecraft/auth/steps/MinecraftProfileStep.cpp
-    minecraft/auth/steps/MinecraftProfileStep.h
-    minecraft/auth/steps/OAuth2DeviceAuthStep.cpp
-    minecraft/auth/steps/OAuth2DeviceAuthStep.h
-    minecraft/auth/steps/OAuth2AuthCodeStep.cpp
-    minecraft/auth/steps/OAuth2AuthCodeStep.h
 
-    minecraft/auth/steps/EntitlementsStep.cpp
-    minecraft/auth/steps/EntitlementsStep.h
-    minecraft/auth/steps/GetSkinStep.cpp
-    minecraft/auth/steps/GetSkinStep.h
-    minecraft/auth/steps/LauncherLoginStep.cpp
-    minecraft/auth/steps/LauncherLoginStep.h
-    minecraft/auth/steps/XboxAuthorizationStep.cpp
-    minecraft/auth/steps/XboxAuthorizationStep.h
-    minecraft/auth/steps/XboxUserStep.cpp
-    minecraft/auth/steps/XboxUserStep.h
 
-    minecraft/auth/steps/ElyYggdrasilTokenStep.cpp
-    minecraft/auth/steps/ElyYggdrasilTokenStep.h
 
-    minecraft/auth/steps/CustomAuthStep.cpp
-    minecraft/auth/steps/CustomAuthStep.h
-    minecraft/auth/steps/CustomRefreshStep.cpp
-    minecraft/auth/steps/CustomRefreshStep.h
-    minecraft/auth/steps/CustomGetSkinStep.cpp
-    minecraft/auth/steps/CustomGetSkinStep.h
 
     minecraft/update/AssetUpdateTask.h
     minecraft/update/AssetUpdateTask.cpp
@@ -262,8 +232,6 @@ set(MINECRAFT_SOURCES
 
     minecraft/launch/ApplyLibraryOverride.cpp
     minecraft/launch/ApplyLibraryOverride.h
-    minecraft/launch/ApplyAuthPatch.cpp
-    minecraft/launch/ApplyAuthPatch.h
     minecraft/launch/ClaimAccount.cpp
     minecraft/launch/ClaimAccount.h
     minecraft/launch/CreateGameFolders.cpp
@@ -388,8 +356,6 @@ set(MINECRAFT_SOURCES
     minecraft/AssetsUtils.cpp
 
     # Minecraft skins
-    minecraft/skins/SkinRequests.cpp
-    minecraft/skins/SkinRequests.h
     minecraft/skins/SkinModel.cpp
     minecraft/skins/SkinModel.h
     minecraft/skins/SkinList.cpp
@@ -1088,8 +1054,6 @@ SET(LAUNCHER_SOURCES
     ui/dialogs/AboutDialog.h
     ui/dialogs/ProfileSelectDialog.cpp
     ui/dialogs/ProfileSelectDialog.h
-    ui/dialogs/ProfileSetupDialog.cpp
-    ui/dialogs/ProfileSetupDialog.h
     ui/dialogs/CopyInstanceDialog.cpp
     ui/dialogs/CopyInstanceDialog.h
     ui/dialogs/CreateShortcutDialog.cpp
@@ -1106,14 +1070,8 @@ SET(LAUNCHER_SOURCES
     ui/dialogs/IconPickerDialog.h
     ui/dialogs/ImportResourceDialog.cpp
     ui/dialogs/ImportResourceDialog.h
-    ui/dialogs/MSALoginDialog.cpp
-    ui/dialogs/MSALoginDialog.h
     ui/dialogs/NetworkJobFailedDialog.cpp
     ui/dialogs/NetworkJobFailedDialog.h
-    ui/dialogs/ElybyLoginDialog.cpp
-    ui/dialogs/ElybyLoginDialog.h
-    ui/dialogs/CustomLoginDialog.cpp
-    ui/dialogs/CustomLoginDialog.h
     ui/dialogs/NewComponentDialog.cpp
     ui/dialogs/NewComponentDialog.h
     ui/dialogs/NewInstanceDialog.cpp
@@ -1147,8 +1105,6 @@ SET(LAUNCHER_SOURCES
     ui/dialogs/UntrustedModsDialog.cpp
     ui/dialogs/UntrustedModsDialog.h
 
-    ui/dialogs/skins/SkinManageDialog.cpp
-    ui/dialogs/skins/SkinManageDialog.h
 
     ui/dialogs/skins/draw/SkinOpenGLWindow.h
     ui/dialogs/skins/draw/SkinOpenGLWindow.cpp
@@ -1338,7 +1294,6 @@ target_link_libraries(Launcher_logic
     Qt${QT_VERSION_MAJOR}::Concurrent
     Qt${QT_VERSION_MAJOR}::Gui
     Qt${QT_VERSION_MAJOR}::Widgets
-    Qt${QT_VERSION_MAJOR}::NetworkAuth
     Qt${QT_VERSION_MAJOR}::OpenGL
     ${Launcher_QT_DBUS}
     ${Launcher_QT_LIBS}

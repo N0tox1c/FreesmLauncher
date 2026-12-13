@@ -35,7 +35,7 @@
 
 #include "AccountList.h"
 #include "AccountData.h"
-#include "tasks/Task.h"
+#include <utility>
 
 #include <QDir>
 #include <QFile>
@@ -54,16 +54,11 @@
 #include <FileSystem.h>
 #include <QSaveFile>
 
-enum AccountListVersion { MojangMSA = 3 };
+enum AccountListVersion { LocalProfileList = 3 };
 
 AccountList::AccountList(QObject* parent) : QAbstractListModel(parent)
 {
-    m_refreshTimer = new QTimer(this);
-    m_refreshTimer->setSingleShot(true);
-    connect(m_refreshTimer, &QTimer::timeout, this, &AccountList::fillQueue);
-    m_nextTimer = new QTimer(this);
-    m_nextTimer->setSingleShot(true);
-    connect(m_nextTimer, &QTimer::timeout, this, &AccountList::tryNext);
+
 }
 
 AccountList::~AccountList() noexcept {}
@@ -107,11 +102,13 @@ MinecraftAccountPtr AccountList::getAccountByProfileName(const QString& profileN
 
 const MinecraftAccountPtr AccountList::at(int i) const
 {
-    return MinecraftAccountPtr(m_accounts.at(i));
+    return i >= 0 && i < m_accounts.size() ? m_accounts.at(i) : MinecraftAccountPtr(nullptr);
 }
 
 void AccountList::addAccount(const MinecraftAccountPtr account)
 {
+    if (!account || account->accountType() != AccountType::Offline || !account->hasProfile())
+        return;
     // NOTE: Do not allow adding something that's already there. We shouldn't let it continue
     // because of the signal / slot connections after this.
     if (m_accounts.contains(account)) {
@@ -119,27 +116,12 @@ void AccountList::addAccount(const MinecraftAccountPtr account)
         return;
     }
 
-    // hook up notifications for changes in the account
-    connect(account.get(), &MinecraftAccount::changed, this, &AccountList::accountChanged);
-    connect(account.get(), &MinecraftAccount::activityChanged, this, &AccountList::accountActivityChanged);
-
-    // override/replace existing account with the same ID
-    auto existingAccount = findAccountById(AccountIdentifier{ *account });
-    if (existingAccount.found()) {
-        qDebug() << "Replacing old account with a new one with the same profile ID!";
-
-        auto idx = existingAccount.index;
-        MinecraftAccountPtr existingAccountPtr = m_accounts[idx];
-        m_accounts[idx] = account;
-        if (m_defaultAccount == existingAccountPtr) {
-            m_defaultAccount = account;
-        }
-        // disconnect notifications for changes in the account being replaced
-        existingAccountPtr->disconnect(this);
-        emit dataChanged(index(idx), index(idx, columnCount(QModelIndex()) - 1));
-        onListChanged();
+    if (findAccountById(AccountIdentifier{ *account }).found()) {
+        qDebug() << "Local profile already exists; keeping the stored profile.";
         return;
     }
+    connect(account.get(), &MinecraftAccount::changed, this, &AccountList::accountChanged);
+    connect(account.get(), &MinecraftAccount::activityChanged, this, &AccountList::accountActivityChanged);
 
     // if we don't have this profileId yet, add the account to the end
     int row = m_accounts.count();
@@ -157,16 +139,19 @@ void AccountList::removeAccount(QModelIndex index)
     int row = index.row();
     if (index.isValid() && row >= 0 && row < m_accounts.size()) {
         auto& account = m_accounts[row];
-        if (account == m_defaultAccount) {
+        if (account->isInUse())
+            return;
+        const bool removedDefault = account == m_defaultAccount;
+        if (removedDefault)
             m_defaultAccount = nullptr;
-            onDefaultAccountChanged();
-        }
         account->disconnect(this);
 
         beginRemoveRows(QModelIndex(), row, row);
         m_accounts.removeAt(index.row());
         endRemoveRows();
         onListChanged();
+        if (removedDefault)
+            emit defaultAccountChanged();
     }
 }
 
@@ -174,7 +159,7 @@ void AccountList::moveAccount(QModelIndex index, int delta)
 {
     const int row = index.row();
     const int newRow = row + delta;
-    if (index.isValid() && row < m_accounts.size() && newRow >= 0 && newRow < m_accounts.size()) {
+    if (index.isValid() && row >= 0 && row < m_accounts.size() && delta != 0 && newRow >= 0 && newRow < m_accounts.size()) {
         // Qt is stupid, https://doc.qt.io/qt-6/qabstractitemmodel.html#beginMoveRows
         const int modelDestinationRow = (newRow > row) ? newRow + 1 : newRow;
 
@@ -197,45 +182,27 @@ MinecraftAccountPtr AccountList::defaultAccount() const
 
 void AccountList::setDefaultAccount(MinecraftAccountPtr newAccount)
 {
-    if (!newAccount && m_defaultAccount) {
-        int idx = 0;
-        auto previousDefaultAccount = m_defaultAccount;
-        m_defaultAccount = nullptr;
-        for (MinecraftAccountPtr account : m_accounts) {
-            if (account == previousDefaultAccount) {
-                emit dataChanged(index(idx), index(idx, columnCount(QModelIndex()) - 1));
-            }
-            idx++;
-        }
-        onDefaultAccountChanged();
-    } else {
-        auto currentDefaultAccount = m_defaultAccount;
-        int currentDefaultAccountIdx = -1;
-        auto newDefaultAccount = m_defaultAccount;
-        int newDefaultAccountIdx = -1;
-        int idx = 0;
-        for (MinecraftAccountPtr account : m_accounts) {
-            if (account == newAccount) {
-                newDefaultAccount = account;
-                newDefaultAccountIdx = idx;
-            }
-            if (currentDefaultAccount == account) {
-                currentDefaultAccountIdx = idx;
-            }
-            idx++;
-        }
-        if (currentDefaultAccount != newDefaultAccount) {
-            emit dataChanged(index(currentDefaultAccountIdx), index(currentDefaultAccountIdx, columnCount(QModelIndex()) - 1));
-            emit dataChanged(index(newDefaultAccountIdx), index(newDefaultAccountIdx, columnCount(QModelIndex()) - 1));
-            m_defaultAccount = newDefaultAccount;
-            onDefaultAccountChanged();
-        }
-    }
+    if ((newAccount && !m_accounts.contains(newAccount)) || m_defaultAccount == newAccount)
+        return;
+    const auto previous = m_accounts.indexOf(m_defaultAccount);
+    const auto next = m_accounts.indexOf(newAccount);
+    m_defaultAccount = newAccount;
+    if (previous >= 0)
+        emit dataChanged(index(previous), index(previous, NUM_COLUMNS - 1));
+    if (next >= 0)
+        emit dataChanged(index(next), index(next, NUM_COLUMNS - 1));
+    onDefaultAccountChanged();
 }
 
 void AccountList::accountChanged()
 {
-    // the list changed. there is no doubt.
+    const auto* changedAccount = qobject_cast<MinecraftAccount*>(sender());
+    for (int row = 0; row < count(); ++row) {
+        if (at(row).get() == changedAccount) {
+            emit dataChanged(index(row), index(row, NUM_COLUMNS - 1));
+            break;
+        }
+    }
     onListChanged();
 }
 
@@ -311,7 +278,7 @@ QVariant AccountList::data(const QModelIndex& index, int role) const
     if (!index.isValid())
         return QVariant();
 
-    if (index.row() > count())
+    if (index.row() < 0 || index.row() >= count())
         return QVariant();
 
     MinecraftAccountPtr account = at(index.row());
@@ -339,23 +306,8 @@ QVariant AccountList::data(const QModelIndex& index, int role) const
             switch (index.column()) {
                 case ProfileNameColumn:
                     return account->profileName();
-                case TypeColumn: {
-                    switch (account->accountType()) {
-                        case AccountType::MSA: {
-                            return tr("MSA", "Account type");
-                        }
-                        case AccountType::Offline: {
-                            return tr("Offline", "Account type");
-                        }
-                        case AccountType::Elyby: {
-                            return tr("Ely.by", "Account type");
-                        }
-                        case AccountType::Custom: {
-                            return tr("Custom", "Account type");
-                        }
-                    }
-                    return tr("Unknown", "Account type");
-                }
+                case TypeColumn:
+                    return tr("Local", "Account type");
                 case StatusColumn:
                     return getAccountStatus(account->accountState());
                 default:
@@ -395,7 +347,7 @@ QVariant AccountList::headerData(int section, [[maybe_unused]] Qt::Orientation o
                 case ProfileNameColumn:
                     return tr("Minecraft username associated with the account.");
                 case TypeColumn:
-                    return tr("Type of the account (MSA or Offline)");
+                    return tr("Local player profile");
                 case StatusColumn:
                     return tr("Current status of the account.");
                 default:
@@ -447,67 +399,70 @@ bool AccountList::setData(const QModelIndex& idx, const QVariant& value, int rol
 
 bool AccountList::loadList()
 {
-    if (m_listFilePath.isEmpty()) {
-        qCritical() << "Can't load Mojang account list. No file path given and no default set.";
+    if (m_listFilePath.isEmpty())
         return false;
-    }
+    const QFileInfo info(m_listFilePath);
+    if (!info.exists() && !info.isSymLink())
+        return false;
 
+    // A failed read must never authorize an autosave over existing data.
+    m_writeBlocked = true;
     QFile file(m_listFilePath);
-
-    // Try to open the file and fail if we can't.
-    // TODO: We should probably report this error to the user.
     if (!file.open(QIODevice::ReadOnly)) {
-        qCritical() << QString("Failed to read the account list file %1 (%2).").arg(m_listFilePath).arg(file.errorString()).toUtf8();
+        qWarning() << "Cannot read local profile store:" << file.errorString();
         return false;
     }
-
-    // Read the file and close it.
-    QByteArray jsonData = file.readAll();
-    file.close();
-
-    auto jsonDoc = Json::requireObject(jsonData, "account list file");
-
-    // Fail if the JSON is invalid or the root is not an object.
-    if (!jsonDoc) {
-        qCritical() << "Failed to parse account list file:" << jsonDoc.error();
+    const auto bytes = file.readAll();
+    if (file.error() != QFileDevice::NoError) {
+        qWarning() << "Cannot completely read local profile store:" << file.errorString();
         return false;
     }
-
-    QJsonObject root = jsonDoc.value();
-
-    // Make sure the format version matches.
-    auto listVersion = root.value("formatVersion").toVariant().toInt();
-    if (listVersion == AccountListVersion::MojangMSA) {
-        return loadV3(root);
+    const auto json = Json::requireObject(bytes, "local profile list");
+    if (!json) {
+        qWarning() << "Cannot parse local profile store:" << json.error();
+        return false;
     }
-
-    QString newName = "accounts-old.json";
-    qWarning() << "Unknown format version when loading account list. Existing one will be renamed to" << newName;
-    // Attempt to rename the old version.
-    file.rename(newName);
-    return false;
+    auto root = json.value();
+    if (root.value("formatVersion").toInt() != AccountListVersion::LocalProfileList || !loadV3(root)) {
+        qWarning() << "Invalid profile store; existing file left unchanged.";
+        return false;
+    }
+    m_writeBlocked = false;
+    return true;
 }
 
-bool AccountList::loadV3(QJsonObject& root)
+bool AccountList::loadV3(QJsonObject& root, bool importLegacy)
 {
-    beginResetModel();
-    QJsonArray accounts = root.value("accounts").toArray();
-    for (QJsonValue accountVal : accounts) {
-        QJsonObject accountObj = accountVal.toObject();
-        MinecraftAccountPtr account = MinecraftAccount::loadFromJsonV3(accountObj);
-        if (account.get() != nullptr) {
-            if (findAccountById(AccountIdentifier{ *account }).found()) {
+    if (!root.value("accounts").isArray())
+        return false;
+
+    QList<MinecraftAccountPtr> loaded;
+    MinecraftAccountPtr selected;
+    QSet<QString> ids;
+    for (const auto value : root.value("accounts").toArray()) {
+        const auto object = value.toObject();
+        auto profile = MinecraftAccount::loadFromJsonV3(object);
+        if (!profile) {
+            if (importLegacy)
                 continue;
-            }
-            connect(account.get(), &MinecraftAccount::changed, this, &AccountList::accountChanged);
-            connect(account.get(), &MinecraftAccount::activityChanged, this, &AccountList::accountActivityChanged);
-            m_accounts.append(account);
-            if (accountObj.value("active").toBool(false)) {
-                m_defaultAccount = account;
-            }
-        } else {
-            qWarning() << "Failed to load an account.";
+            return false;
         }
+        if (ids.contains(profile->profileId()))
+            continue;
+        ids.insert(profile->profileId());
+        loaded.append(profile);
+        if (object.value("active").toBool(false))
+            selected = profile;
+    }
+
+    beginResetModel();
+    for (const auto& account : m_accounts)
+        account->disconnect(this);
+    m_accounts = std::move(loaded);
+    m_defaultAccount = selected;
+    for (const auto& account : m_accounts) {
+        connect(account.get(), &MinecraftAccount::changed, this, &AccountList::accountChanged);
+        connect(account.get(), &MinecraftAccount::activityChanged, this, &AccountList::accountActivityChanged);
     }
     endResetModel();
     return true;
@@ -515,8 +470,12 @@ bool AccountList::loadV3(QJsonObject& root)
 
 bool AccountList::saveList()
 {
+    if (m_writeBlocked) {
+        qWarning() << "Profile store is protected after a failed read; changes are not persisted.";
+        return false;
+    }
     if (m_listFilePath.isEmpty()) {
-        qCritical() << "Can't save Mojang account list. No file path given and no default set.";
+        qCritical() << "Can't save local profile list. No file path given and no default set.";
         return false;
     }
 
@@ -524,12 +483,9 @@ bool AccountList::saveList()
     if (!FS::ensureFilePathExists(m_listFilePath))
         return false;
 
-    // make sure the file wasn't overwritten with a folder before (fixes a bug)
-    QFileInfo finfo(m_listFilePath);
-    if (finfo.isDir()) {
-        QDir badDir(m_listFilePath);
-        badDir.removeRecursively();
-    }
+    // Never delete an unexpected directory at the profile path.
+    if (QFileInfo(m_listFilePath).isDir())
+        return false;
 
     qDebug() << "Writing account list to" << m_listFilePath;
 
@@ -537,7 +493,7 @@ bool AccountList::saveList()
     // Build the JSON document to write to the list file.
     QJsonObject root;
 
-    root.insert("formatVersion", AccountListVersion::MojangMSA);
+    root.insert("formatVersion", AccountListVersion::LocalProfileList);
 
     // Build a list of accounts.
     qDebug() << "Building account array.";
@@ -568,7 +524,11 @@ bool AccountList::saveList()
     }
 
     // Write the JSON to the file.
-    file.write(doc.toJson());
+    const auto bytes = doc.toJson();
+    if (file.write(bytes) != bytes.size()) {
+        file.cancelWriting();
+        return false;
+    }
     file.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser);
     if (file.commit()) {
         qDebug() << "Saved account list to" << m_listFilePath;
@@ -581,115 +541,26 @@ bool AccountList::saveList()
 
 void AccountList::setListFilePath(QString path, bool autosave)
 {
+    if (m_listFilePath != path)
+        m_writeBlocked = false;
     m_listFilePath = path;
     m_autosave = autosave;
 }
 
 bool AccountList::anyAccountIsValid()
 {
-    for (auto account : m_accounts) {
-        if (account->ownsMinecraft()) {
+    for (const auto& account : m_accounts) {
+        if (account->accountType() == AccountType::Offline && account->hasProfile())
             return true;
-        }
     }
     return false;
 }
 
-void AccountList::fillQueue()
-{
-    if (m_defaultAccount && m_defaultAccount->shouldRefresh()) {
-        auto idToRefresh = m_defaultAccount->internalId();
-        m_refreshQueue.push_back(idToRefresh);
-        qDebug() << "AccountList: Queued default account with internal ID" << idToRefresh << "to refresh first";
-    }
 
-    for (int i = 0; i < count(); i++) {
-        auto account = at(i);
-        if (account == m_defaultAccount) {
-            continue;
-        }
 
-        if (account->shouldRefresh()) {
-            auto idToRefresh = account->internalId();
-            queueRefresh(idToRefresh);
-        }
-    }
-    tryNext();
-}
 
-void AccountList::requestRefresh(QString accountId)
-{
-    auto index = m_refreshQueue.indexOf(accountId);
-    if (index != -1) {
-        m_refreshQueue.removeAt(index);
-    }
-    m_refreshQueue.push_front(accountId);
-    m_explicitRefreshes.insert(accountId);
-    qDebug() << "AccountList: Pushed account with internal ID" << accountId << "to the front of the queue";
-    if (!isActive()) {
-        tryNext();
-    }
-}
 
-void AccountList::queueRefresh(QString accountId)
-{
-    if (m_refreshQueue.indexOf(accountId) != -1) {
-        return;
-    }
-    m_refreshQueue.push_back(accountId);
-    qDebug() << "AccountList: Queued account with internal ID" << accountId << "to refresh";
-}
 
-void AccountList::tryNext()
-{
-    while (m_refreshQueue.length()) {
-        auto accountId = m_refreshQueue.front();
-        m_refreshQueue.pop_front();
-        bool found = false;
-        for (int i = 0; i < count(); i++) {
-            auto account = at(i);
-            if (account->internalId() == accountId) {
-                found = true;
-                bool wasRequested = m_explicitRefreshes.remove(accountId);
-                if (!wasRequested && !account->shouldRefresh()) {
-                    // Account no longer needs refreshing, skip it.
-                    qDebug() << "RefreshSchedule: Skipping account" << account->profileName() << "with internal ID" << accountId
-                             << "(no longer needs refresh)";
-                    break;
-                }
-                m_currentTask = account->refresh();
-                if (m_currentTask) {
-                    connect(m_currentTask.get(), &Task::succeeded, this, &AccountList::authSucceeded);
-                    connect(m_currentTask.get(), &Task::failed, this, &AccountList::authFailed);
-                    m_currentTask->start();
-                    qDebug() << "RefreshSchedule: Processing account" << account->profileName() << "with internal ID" << accountId;
-                    return;
-                }
-                break;
-            }
-        }
-        if (!found) {
-            m_explicitRefreshes.remove(accountId);
-            qDebug() << "RefreshSchedule: Account with internal ID" << accountId << "not found.";
-        }
-    }
-    // if we get here, no account needed refreshing. Schedule refresh in an hour.
-    m_refreshTimer->start(1000 * 3600);
-}
-
-void AccountList::authSucceeded()
-{
-    qDebug() << "RefreshSchedule: Background account refresh succeeded";
-    m_currentTask.reset();
-    m_nextTimer->start(1000 * 20);
-}
-
-void AccountList::authFailed(QString reason)
-{
-    qDebug() << "RefreshSchedule: Background account refresh failed:" << reason;
-    m_currentTask.reset();
-    m_nextTimer->start(1000 * 20);
-}
 
 bool AccountList::isActive() const
 {

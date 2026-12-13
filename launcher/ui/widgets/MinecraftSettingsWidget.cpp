@@ -87,8 +87,6 @@ MinecraftSettingsWidget::MinecraftSettingsWidget(MinecraftInstance* instance, QW
         m_ui->perfomanceGroupBox->setCheckable(true);
         m_ui->gameTimeGroupBox->setCheckable(true);
         m_ui->legacySettingsGroupBox->setCheckable(true);
-        m_ui->elybyGroupBox->setCheckable(true);
-        m_ui->authGroupBox->setCheckable(true);
         m_ui->discordGroupBox->setCheckable(true);
 
         m_quickPlaySingleplayer = m_instance->traits().contains("feature:is_quick_play_singleplayer");
@@ -138,10 +136,6 @@ MinecraftSettingsWidget::MinecraftSettingsWidget(MinecraftInstance* instance, QW
         });
     }
 
-    {
-        std::ranges::for_each(Injectors::getJavaAgents(),
-                              [this](const auto& injector) { m_ui->injectorImplCombo->addItem(injector.name, injector.uid); });
-    }
 
     m_ui->maximizedWarning->hide();
 
@@ -166,15 +160,6 @@ MinecraftSettingsWidget::MinecraftSettingsWidget(MinecraftInstance* instance, QW
     connect(m_ui->useNativeGLFWCheck, &QAbstractButton::toggled, m_ui->lineEditGLFWPath, &QWidget::setEnabled);
     connect(m_ui->useNativeSDLCheck, &QAbstractButton::toggled, m_ui->lineEditSDLPath, &QWidget::setEnabled);
 
-    connect(m_ui->injectorImplCombo, &QComboBox::currentIndexChanged, this, [this] { resetInjectorVersion(); });
-
-    connect(m_ui->injectorImplChangeVersionButton, &QAbstractButton::clicked, this, [this] { chooseInjectorVersion(); });
-
-    auto injectorMenu = new QMenu(this);
-    injectorMenu->addAction(tr("Use recommended"), this, &MinecraftSettingsWidget::resetInjectorVersion);
-    injectorMenu->addAction(tr("Choose version..."), this, &MinecraftSettingsWidget::chooseInjectorVersion);
-
-    m_ui->injectorImplChangeVersionButton->setMenu(injectorMenu);
 
     loadSettings();
 }
@@ -267,31 +252,6 @@ void MinecraftSettingsWidget::loadSettings()
     m_ui->useDiscreteGpuCheck->setChecked(settings->get("UseDiscreteGpu").toBool());
     m_ui->useZink->setChecked(settings->get("UseZink").toBool());
 
-    // Elyby
-    m_ui->elybyGroupBox->setChecked(m_instance == nullptr || settings->get("OverrideElyby").toBool());
-    m_ui->elySkinSystemComboBox->setCurrentIndex(settings->get("UseElySkins").toInt());
-
-    m_ui->authGroupBox->setChecked(m_instance == nullptr || settings->get("OverrideInjectors").toBool());
-
-    {
-        QSignalBlocker blocker(m_ui->injectorImplCombo);
-        bool found = false;
-        for (int i = 0; i < m_ui->injectorImplCombo->count(); ++i) {
-            if (m_ui->injectorImplCombo->itemData(i, Qt::UserRole).toString() == settings->get("InjectorUid").toString()) {
-                m_ui->injectorImplCombo->setCurrentIndex(i);
-                found = true;
-                break;
-            }
-        }
-        if (found) {
-            m_injectorVersionToSave = settings->get("InjectorVersion").toString();
-        }
-        if (m_injectorVersionToSave.isEmpty()) {
-            m_ui->injectorImplChangeVersionButton->setText(tr("Recommended"));
-        } else {
-            m_ui->injectorImplChangeVersionButton->setText(m_injectorVersionToSave);
-        }
-    }
     m_ui->discordGroupBox->setChecked(m_instance == nullptr || settings->get("OverrideDiscord").toBool());
     m_ui->enableRichPresenceCheck->setChecked(settings->get("EnableDiscordRichPresence").toBool());
 
@@ -508,31 +468,6 @@ void MinecraftSettingsWidget::saveSettings()
         settings->reset("UseZink");
     }
 
-    bool elyby = m_instance == nullptr || m_ui->elybyGroupBox->isChecked();
-
-    if (m_instance != nullptr)
-        settings->set("OverrideElyby", elyby);
-
-    if (elyby) {
-        settings->set("UseElySkins", m_ui->elySkinSystemComboBox->currentIndex());
-    } else {
-        settings->reset("UseElySkins");
-    }
-
-    bool injectors = m_instance == nullptr || m_ui->authGroupBox->isChecked();
-
-    if (m_instance != nullptr) {
-        settings->set("OverrideInjectors", injectors);
-    }
-
-    if (injectors) {
-        settings->set("InjectorUid", m_ui->injectorImplCombo->currentData(Qt::UserRole).toString());
-        settings->set("InjectorVersion", m_injectorVersionToSave);
-    } else {
-        settings->reset("InjectorUid");
-        settings->reset("InjectorVersion");
-    }
-
     bool discord = m_instance == nullptr || m_ui->discordGroupBox->isChecked();
 
     if (m_instance != nullptr)
@@ -597,9 +532,6 @@ void MinecraftSettingsWidget::saveSettings()
                 const MinecraftAccountPtr account = APPLICATION->accounts()->at(accountIndex);
                 if (account != nullptr) {
                     QString id = QString("%1:%2").arg(account->profileId(), account->typeString());
-                    if (account->accountType() == AccountType::Custom) {
-                        id.append(QString(":%1").arg(account->accountData()->authUrl));
-                    }
                     settings->set("InstanceAccountId", id);
                 }
             }
@@ -737,25 +669,4 @@ void MinecraftSettingsWidget::selectDataPacksFolder()
     m_instance->settings()->set("GlobalDataPacksPath", path);
 }
 
-void MinecraftSettingsWidget::chooseInjectorVersion()
-{
-    auto index = APPLICATION->metadataIndex();
 
-    auto versions = index->get(m_ui->injectorImplCombo->currentData(Qt::UserRole).toString());
-
-    VersionSelectDialog vd(versions.get(), tr("Select implementation version"), this, true);
-    vd.setCurrentVersion(m_injectorVersionToSave);
-
-    if (!vd.exec() || !vd.selectedVersion()) {
-        return;
-    }
-
-    m_injectorVersionToSave = vd.selectedVersion()->descriptor();
-    m_ui->injectorImplChangeVersionButton->setText(vd.selectedVersion()->descriptor());
-}
-
-void MinecraftSettingsWidget::resetInjectorVersion()
-{
-    m_injectorVersionToSave.clear();
-    m_ui->injectorImplChangeVersionButton->setText(tr("Recommended"));
-}

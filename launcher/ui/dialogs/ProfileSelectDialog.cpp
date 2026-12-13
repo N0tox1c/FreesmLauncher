@@ -79,25 +79,26 @@ MinecraftAccountPtr ProfileSelectDialog::selectedAccount() const
 
 bool ProfileSelectDialog::useAsGlobalDefault() const
 {
-    return ui->globalDefaultCheck->isChecked();
+    return !ui->globalDefaultCheck->isHidden() && ui->globalDefaultCheck->isChecked();
 }
 
 bool ProfileSelectDialog::useAsInstDefaullt() const
 {
-    return ui->instDefaultCheck->isChecked();
+    return !ui->instDefaultCheck->isHidden() && ui->instDefaultCheck->isChecked();
 }
 
 void ProfileSelectDialog::on_buttonBox_accepted()
 {
     QModelIndexList selection = ui->view->selectionModel()->selectedIndexes();
-    if (selection.size() > 0) {
-        QModelIndex selected = selection.first();
-        m_selected = selected.data(AccountList::PointerRole).value<MinecraftAccountPtr>();
-    }
-    close();
+    if (selection.isEmpty())
+        return;
+    m_selected = selection.first().data(AccountList::PointerRole).value<MinecraftAccountPtr>();
+    if (m_selected)
+        accept();
 }
 
 void ProfileSelectDialog::on_buttonBox_rejected()
 {
-    close();
+    m_selected.reset();
+    reject();
 }

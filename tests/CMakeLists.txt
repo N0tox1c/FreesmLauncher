@@ -28,7 +28,12 @@ set(TEST_SOURCES
     Commandline_test.cpp
     ConfigMigration_test.cpp
     PNGUtils_test.cpp
+    LocalProfile_test.cpp
 )
+
+# A source-only guard is also runnable without configuring Qt.
+add_test(NAME LocalProfileSourceGuard
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/.." -P "${CMAKE_CURRENT_SOURCE_DIR}/LocalProfileSourceGuard.cmake")
 
 # NOTE(@getchoo): Very funny way of aliasing the Qt generated `main` test functions to respective filenames
 # This is required for any test file passed to `create_test_sourcelist()`

@@ -118,6 +118,8 @@
 #include "MTPixmapCache.h"
 
 #include <minecraft/auth/AccountList.h>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include "icons/IconList.h"
 #include "net/HttpMetaCache.h"
 
@@ -823,13 +825,6 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("AutomaticJavaDownload", defaultEnableAutoJava);
         m_settings->registerSetting("UserAskedAboutAutomaticJavaDownload", false);
 
-        // Elyby settings
-        m_settings->registerSetting("UseElySkins", 2);
-
-        // Injectors
-        m_settings->registerSetting("InjectorUid", "moe.yushi.authlibinjector");
-        m_settings->registerSetting("InjectorVersion", "");
-
         // Legacy settings
         m_settings->registerSetting("OnlineFixes", false);
 
@@ -972,8 +967,6 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
         m_settings->registerSetting("WorldTools", "{}");
 
-        // Custom Microsoft Authentication Client ID
-        m_settings->registerSetting("MSAClientIDOverride", "");
 
         // Custom Flame API Key
         m_settings->registerSetting({ "FlameKeyOverride", "CFKeyOverride" }, "");
@@ -1093,9 +1086,28 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
     {
         m_accounts.reset(new AccountList(this));
         qInfo() << "Loading accounts...";
-        m_accounts->setListFilePath("accounts.json", true);
-        m_accounts->loadList();
-        m_accounts->fillQueue();
+        // Keep the upstream account store untouched, including any old credentials.
+        m_accounts->setListFilePath("local-accounts.json", true);
+        // Import only existing local profiles on the first start. Never write the old credential store.
+        const QFileInfo localStore("local-accounts.json");
+        const bool hasLocalStore = localStore.exists() || localStore.isSymLink();
+        if (!hasLocalStore && QFileInfo::exists("accounts.json")) {
+            QFile legacy("accounts.json");
+            if (legacy.open(QIODevice::ReadOnly)) {
+                const auto old = QJsonDocument::fromJson(legacy.readAll());
+                if (old.isObject() && old.object().value("formatVersion").toInt() == 3) {
+                    auto root = old.object();
+                    if (m_accounts->loadV3(root, true))
+                        m_accounts->saveList();
+                }
+            }
+        } else if (hasLocalStore) {
+            if (!m_accounts->loadList()) {
+                QMessageBox::warning(nullptr, tr("Local profiles"),
+                    tr("The local-accounts.json file could not be read. It has been preserved. "
+                       "Profile changes will not be saved until the file is repaired or moved and the launcher is restarted."));
+            }
+        }
         qInfo() << "<> Accounts loaded.";
     }
 
@@ -1340,7 +1352,7 @@ bool Application::createSetupWizard()
     bool pasteInterventionRequired = settings()->get("PastebinURL") != "";
     bool validWidgets = m_themeManager->isValidApplicationTheme(settings()->get("ApplicationTheme").toString());
     bool validIcons = m_themeManager->isValidIconTheme(settings()->get("IconTheme").toString());
-    bool login = !m_accounts->anyAccountIsValid() && (capabilities().testAnyFlags(Application::SupportsMSA));
+    bool login = !m_accounts->anyAccountIsValid();
     bool fetchFlameAPIKey = settings()->get("FlameKeyShouldBeFetchedOnStartup").toBool();
     bool themeInterventionRequired = !validWidgets || !validIcons;
     bool wizardRequired =
@@ -1946,9 +1958,6 @@ Meta::Index* Application::metadataIndex()
 void Application::updateCapabilities()
 {
     m_capabilities = None;
-    if (!getMSAClientID().isEmpty()) {
-        m_capabilities |= SupportsMSA;
-    }
     if (!getFlameAPIKey().isEmpty()) {
         m_capabilities |= SupportsFlame;
     }
@@ -1998,20 +2007,7 @@ QString Application::getJarPath(const QString& jarFile)
     return {};
 }
 
-QString Application::getMSAClientID()
-{
-    QString clientIDOverride = m_settings->get("MSAClientIDOverride").toString();
-    if (!clientIDOverride.isEmpty()) {
-        return clientIDOverride;
-    }
 
-    return BuildConfig.MSA_CLIENT_ID;
-}
-
-QString Application::getElybyClientID()
-{
-    return BuildConfig.ELYBY_CLIENT_ID;
-}
 
 QString Application::getFlameAPIKey()
 {
@@ -2105,7 +2101,7 @@ bool Application::handleDataMigration(const QString& currentData, const QString&
         filters.append(equals(configFile));
         filters.append(equals(BuildConfig.LAUNCHER_CONFIGFILE));  // it's possible that we already used that directory before
         filters.append(startsWith("logs/"));
-        filters.append(equals("accounts.json"));
+        filters.append(equals("local-accounts.json"));
         filters.append(startsWith("accounts/"));
         filters.append(startsWith("assets/"));
         filters.append(startsWith("icons/"));

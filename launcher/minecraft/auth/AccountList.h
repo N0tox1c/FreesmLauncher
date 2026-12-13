@@ -36,7 +36,6 @@
 #pragma once
 
 #include "minecraft/auth/AccountIdentifier.h"
-#include "minecraft/auth/AuthFlow.h"
 #include "minecraft/auth/MinecraftAccount.h"
 
 #include <QAbstractListModel>
@@ -46,7 +45,7 @@
 #include <QVariant>
 
 /*!
- * List of available Mojang accounts.
+ * List of local player profiles.
  * This should be loaded in the background by Prism Launcher on startup.
  */
 class AccountList : public QAbstractListModel {
@@ -83,10 +82,6 @@ class AccountList : public QAbstractListModel {
     AccountFindResult findAccountById(const AccountIdentifier& id) const;
     MinecraftAccountPtr getAccountByProfileName(const QString& profileName) const;
 
-    // requesting a refresh pushes it to the front of the queue
-    void requestRefresh(QString accountId);
-    // queuing a refresh will let it go to the back of the queue (unless it's somewhere inside the queue already)
-    void queueRefresh(QString accountId);
 
     /*!
      * Sets the path to load/save the list file from/to.
@@ -98,7 +93,7 @@ class AccountList : public QAbstractListModel {
     void setListFilePath(QString path, bool autosave = false);
 
     bool loadList();
-    bool loadV3(QJsonObject& root);
+    bool loadV3(QJsonObject& root, bool importLegacy = false);
     bool saveList();
 
     MinecraftAccountPtr defaultAccount() const;
@@ -130,24 +125,8 @@ class AccountList : public QAbstractListModel {
      */
     void accountActivityChanged(bool active);
 
-    /**
-     * This is initially to run background account refresh tasks, or on a hourly timer
-     */
-    void fillQueue();
-
-   private slots:
-    void tryNext();
-
-    void authSucceeded();
-    void authFailed(QString reason);
 
    protected:
-    QList<QString> m_refreshQueue;
-    QSet<QString> m_explicitRefreshes;
-    QTimer* m_refreshTimer;
-    QTimer* m_nextTimer;
-    shared_qobject_ptr<AuthFlow> m_currentTask;
-
     /*!
      * Called whenever the list changes.
      * This emits the listChanged() signal and autosaves the list (if autosave is enabled).
@@ -172,4 +151,5 @@ class AccountList : public QAbstractListModel {
      * Ignored if m_listFilePath is blank.
      */
     bool m_autosave = false;
+    bool m_writeBlocked = false;
 };

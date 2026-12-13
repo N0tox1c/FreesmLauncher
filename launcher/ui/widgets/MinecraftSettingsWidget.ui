@@ -379,7 +379,7 @@ It is most likely you will need to change the path - please refer to the mod's w
            <item>
             <widget class="QGroupBox" name="instanceAccountGroupBox">
              <property name="title">
-              <string>Override &amp;Default Account</string>
+              <string>Override &amp;Default Local Profile</string>
              </property>
              <property name="checkable">
               <bool>true</bool>
@@ -595,136 +595,6 @@ It is most likely you will need to change the path - please refer to the mod's w
                 <attribute name="buttonGroup">
                  <string notr="true">latestVersionModeGroup</string>
                 </attribute>
-               </widget>
-              </item>
-             </layout>
-            </widget>
-           </item>
-           <item>
-            <widget class="QGroupBox" name="elybyGroupBox">
-             <property name="title">
-              <string>Ely.by</string>
-             </property>
-             <layout class="QGridLayout" name="gridLayout_5">
-              <item row="0" column="0">
-               <widget class="QLabel" name="label1">
-                <property name="text">
-                 <string>Use Ely.by skin system</string>
-                </property>
-               </widget>
-              </item>
-              <item row="0" column="1">
-               <widget class="QComboBox" name="elySkinSystemComboBox">
-                <property name="sizePolicy">
-                 <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-                  <horstretch>0</horstretch>
-                  <verstretch>0</verstretch>
-                 </sizepolicy>
-                </property>
-                <property name="currentIndex">
-                 <number>0</number>
-                </property>
-                <item>
-                 <property name="text">
-                  <string>Never</string>
-                 </property>
-                </item>
-                <item>
-                 <property name="text">
-                  <string>Always (except for custom accounts)</string>
-                 </property>
-                </item>
-                <item>
-                 <property name="text">
-                  <string>With Ely.by accounts</string>
-                 </property>
-                </item>
-                <item>
-                 <property name="text">
-                  <string>With Ely.by and Offline accounts</string>
-                 </property>
-                </item>
-               </widget>
-              </item>
-              <item row="0" column="2">
-               <spacer name="horizontalSpacer_6">
-                <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>140</width>
-                  <height>20</height>
-                 </size>
-                </property>
-               </spacer>
-              </item>
-             </layout>
-            </widget>
-           </item>
-           <item>
-            <widget class="QGroupBox" name="authGroupBox">
-             <property name="title">
-              <string>Authentication injector</string>
-             </property>
-             <layout class="QGridLayout" name="gridLayout_4">
-              <item row="2" column="0">
-               <widget class="QLabel" name="injectorImplVersionLabel">
-                <property name="text">
-                 <string>Version</string>
-                </property>
-               </widget>
-              </item>
-              <item row="0" column="2" rowspan="2">
-               <widget class="QComboBox" name="injectorImplCombo"/>
-              </item>
-              <item row="2" column="3">
-               <spacer name="horizontalSpacer_5">
-                <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>40</width>
-                  <height>20</height>
-                 </size>
-                </property>
-               </spacer>
-              </item>
-              <item row="0" column="3">
-               <spacer name="horizontalSpacer_4">
-                <property name="orientation">
-                 <enum>Qt::Orientation::Horizontal</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>40</width>
-                  <height>20</height>
-                 </size>
-                </property>
-               </spacer>
-              </item>
-              <item row="0" column="0" colspan="2">
-               <widget class="QLabel" name="injectorImplLabel">
-                <property name="text">
-                 <string>Implementation</string>
-                </property>
-               </widget>
-              </item>
-              <item row="2" column="2">
-               <widget class="QToolButton" name="injectorImplChangeVersionButton">
-                <property name="text">
-                 <string>...</string>
-                </property>
-                <property name="popupMode">
-                 <enum>QToolButton::ToolButtonPopupMode::MenuButtonPopup</enum>
-                </property>
-                <property name="toolButtonStyle">
-                 <enum>Qt::ToolButtonStyle::ToolButtonTextOnly</enum>
-                </property>
-                <property name="arrowType">
-                 <enum>Qt::ArrowType::NoArrow</enum>
-                </property>
                </widget>
               </item>
              </layout>

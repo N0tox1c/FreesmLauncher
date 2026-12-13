@@ -58,7 +58,6 @@
 #include "launch/steps/TextPrint.h"
 
 #include "minecraft/auth/AccountList.h"
-#include "minecraft/launch/ApplyAuthPatch.h"
 #include "minecraft/launch/AutoInstallJava.h"
 #include "minecraft/launch/ClaimAccount.h"
 #include "minecraft/launch/CreateGameFolders.h"
@@ -247,15 +246,6 @@ void MinecraftInstance::loadSpecificSettings()
         m_settings->registerOverride(global_settings->getSetting("CloseAfterLaunch"), miscellaneousOverride);
         m_settings->registerOverride(global_settings->getSetting("QuitAfterGameStop"), miscellaneousOverride);
         m_settings->registerOverride(global_settings->getSetting("CopyIngameScreenshots"), miscellaneousOverride);
-
-        // Elyby
-        auto elybyOverride = m_settings->registerSetting("OverrideElyby", false);
-        m_settings->registerOverride(global_settings->getSetting("UseElySkins"), elybyOverride);
-
-        // Injectors
-        auto injectorsOverride = m_settings->registerSetting("OverrideInjectors", false);
-        m_settings->registerOverride(global_settings->getSetting("InjectorUid"), injectorsOverride);
-        m_settings->registerOverride(global_settings->getSetting("InjectorVersion"), injectorsOverride);
 
         // Legacy-related options
         auto legacySettings = m_settings->registerSetting("OverrideLegacySettings", false);
@@ -1243,15 +1233,11 @@ LaunchTask* MinecraftInstance::createLaunchTask(AuthSessionPtr session, Minecraf
         process->appendStep(step);
     }
 
-    if (session->wants_ely_patch) {
-        process->appendStep(makeShared<ApplyAuthPatch>(pptr, m_runtimeContext, mode, ApplyAuthPatch::Stage::Ely));
-    } else if (session->wants_authlib_injector) {
-        process->appendStep(makeShared<ApplyAuthPatch>(pptr, m_runtimeContext, mode, ApplyAuthPatch::Stage::Injector));
-    }
 
-    // if we aren't in offline mode
-    if (session->launchMode != LaunchMode::Offline) {
+    // Profile lifetime and resource download policy are independent.
+    if (session->launchMode != LaunchMode::Demo)
         process->appendStep(makeShared<ClaimAccount>(pptr, session));
+    if (session->launchMode != LaunchMode::Offline) {
         for (auto t : createUpdateTask()) {
             process->appendStep(makeShared<TaskStepWrapper>(pptr, t));
         }

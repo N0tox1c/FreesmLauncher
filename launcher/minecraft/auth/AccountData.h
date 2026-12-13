@@ -39,23 +39,9 @@
 #include <QList>
 #include <QString>
 
-#include <QDateTime>
 #include <QMap>
-#include <QNetworkReply>
-#include <QVariantMap>
 
 enum class Validity { None, Assumed, Certain };
-
-struct Token {
-    QDateTime issueInstant;
-    QDateTime notAfter;
-    QString token;
-    QString refresh_token;
-    QVariantMap extra;
-
-    Validity validity = Validity::None;
-    bool persistent = true;
-};
 
 struct Skin {
     QString id;
@@ -71,12 +57,6 @@ struct Cape {
     QString alias;
 
     QByteArray data;
-};
-
-struct MinecraftEntitlement {
-    bool ownsMinecraft = false;
-    bool canPlayMinecraft = false;
-    Validity validity = Validity::None;
 };
 
 struct MinecraftProfile {
@@ -96,7 +76,7 @@ struct AccountData {
     QJsonObject saveState() const;
     bool resumeStateFromV3(QJsonObject data);
 
-    //! Yggdrasil access token, as passed to the game.
+    //! Protocol placeholder for a local session, not a credential.
     QString accessToken() const;
 
     QString profileId() const;
@@ -104,29 +84,15 @@ struct AccountData {
 
     QString lastError() const;
 
-    AccountType type = AccountType::MSA;
+    AccountType type = AccountType::Offline;
 
-    //! Used both for MSA and Elyby
-    QString clientID;
-    Token msaToken;
-    Token userToken;
-    Token mojangservicesToken;
-
-    //! Custom accounts only
+    // Legacy identifier compatibility; local profiles never set an authentication URL.
     QString authUrl;
-    QString loginUrl;
-    QString refreshUrl;
-
-    Token yggdrasilToken;
     MinecraftProfile minecraftProfile;
-    MinecraftEntitlement minecraftEntitlement;
     Validity validity_ = Validity::None;
 
     // runtime only information (not saved with the account)
     QString internalId;
     QString errorString;
-    QNetworkReply::NetworkError networkError = QNetworkReply::NoError;
     AccountState accountState = AccountState::Unchecked;
-    QString accountLogin;
-    bool profileSelectedExplicitly = false;
 };

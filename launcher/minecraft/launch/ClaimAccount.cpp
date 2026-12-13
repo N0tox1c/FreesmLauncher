@@ -6,7 +6,7 @@
 
 ClaimAccount::ClaimAccount(LaunchTask* parent, AuthSessionPtr session) : LaunchStep(parent)
 {
-    if (session->launchMode == LaunchMode::Normal) {
+    if (session->launchMode != LaunchMode::Demo) {
         auto accounts = APPLICATION->accounts();
         auto idx = accounts->findAccountById(AccountIdentifier{ session->uuid, session->account_type, session->authlib_injector_auth_url });
         if (idx.found()) {
