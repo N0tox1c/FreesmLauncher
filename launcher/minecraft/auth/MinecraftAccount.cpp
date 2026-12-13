@@ -63,6 +63,7 @@ MinecraftAccountPtr MinecraftAccount::loadFromJsonV3(const QJsonObject& json)
 {
     MinecraftAccountPtr account(new MinecraftAccount());
     if (account->data.resumeStateFromV3(json)) {
+        account->data.minecraftProfile.id = uuidFromUsername(account->data.minecraftProfile.name).toString(QUuid::Id128);
         return account;
     }
     return nullptr;
@@ -77,16 +78,15 @@ MinecraftAccountPtr MinecraftAccount::createBlankMSA()
 
 MinecraftAccountPtr MinecraftAccount::createOffline(const QString& username)
 {
+    if (username.trimmed().isEmpty())
+        return nullptr;
     auto account = makeShared<MinecraftAccount>();
     account->data.type = AccountType::Offline;
-    account->data.yggdrasilToken.token = "0";
-    account->data.yggdrasilToken.validity = Validity::Certain;
-    account->data.yggdrasilToken.issueInstant = QDateTime::currentDateTimeUtc();
-    account->data.yggdrasilToken.extra["userName"] = username;
-    account->data.yggdrasilToken.extra["clientToken"] = QUuid::createUuid().toString(QUuid::Id128);
     account->data.minecraftProfile.id = uuidFromUsername(username).toString(QUuid::Id128);
     account->data.minecraftProfile.name = username;
     account->data.minecraftProfile.validity = Validity::Certain;
+    account->data.validity_ = Validity::Certain;
+    account->data.accountState = AccountState::Offline;
     return account;
 }
 
@@ -162,17 +162,7 @@ shared_qobject_ptr<AuthFlow> MinecraftAccount::login(QString password)
 
 shared_qobject_ptr<AuthFlow> MinecraftAccount::refresh()
 {
-    if (m_currentTask) {
-        return m_currentTask;
-    }
-
-    m_currentTask.reset(new AuthFlow(&data, AuthFlow::Action::Refresh));
-
-    connect(m_currentTask.get(), &Task::succeeded, this, &MinecraftAccount::authSucceeded);
-    connect(m_currentTask.get(), &Task::failed, this, &MinecraftAccount::authFailed);
-    connect(m_currentTask.get(), &Task::aborted, this, [this] { authFailed(tr("Aborted")); });
-    emit activityChanged(true);
-    return m_currentTask;
+    return nullptr;
 }
 
 shared_qobject_ptr<AuthFlow> MinecraftAccount::currentTask()
@@ -263,92 +253,21 @@ bool MinecraftAccount::isActive() const
 
 bool MinecraftAccount::shouldRefresh() const
 {
-    /*
-     * Never refresh accounts that are being used by the game, it breaks the game session.
-     * Always refresh accounts that have not been refreshed yet during this session.
-     * Don't refresh broken accounts.
-     * Refresh accounts that would expire in the next 12 hours (fresh token validity is 24 hours).
-     */
-    if (isInUse()) {
-        return false;
-    }
-    switch (data.validity_) {
-        case Validity::Certain: {
-            break;
-        }
-        case Validity::None: {
-            return false;
-        }
-        case Validity::Assumed: {
-            return true;
-        }
-    }
-    auto now = QDateTime::currentDateTimeUtc();
-    auto issuedTimestamp = data.yggdrasilToken.issueInstant;
-    auto expiresTimestamp = data.yggdrasilToken.notAfter;
-
-    if (!expiresTimestamp.isValid()) {
-        expiresTimestamp = issuedTimestamp.addSecs(24 * 3600);
-    }
-    if (now.secsTo(expiresTimestamp) < (12 * 3600)) {
-        return true;
-    }
     return false;
 }
 
 void MinecraftAccount::fillSession(AuthSessionPtr session, SettingsObject* settings)
 {
-    // volatile auth token
-    session->access_token = data.accessToken();
-    // profile name
+    Q_UNUSED(settings);
     session->player_name = data.profileName();
-    // profile ID
-    session->uuid = data.profileId();
-    if (session->uuid.isEmpty())
-        session->uuid = uuidFromUsername(session->player_name).toString(QUuid::Id128);
-    // 'legacy' or 'mojang', depending on account type
-    session->user_type = sessionTypeString();
-    session->account_type = typeString();
-    if (!session->access_token.isEmpty()) {
-        session->session = "token:" + data.accessToken() + ":" + data.profileId();
-    } else {
-        session->session = "-";
-    }
-
-    enum ElySkinsSetting { Never = 0, Always = 1, WithElyAccount = 2, WithElyAndOfflineAccount = 3 };
-    const auto elySkinsSetting = settings->get("UseElySkins").toInt();
-    switch (elySkinsSetting) {
-        case Never: {
-            session->wants_ely_patch = false;
-            break;
-        }
-        case Always: {
-            session->wants_ely_patch = accountType() != AccountType::Custom;
-            break;
-        }
-        case WithElyAccount: {
-            session->wants_ely_patch = accountType() == AccountType::Elyby;
-            break;
-        }
-        case WithElyAndOfflineAccount: {
-            session->wants_ely_patch = accountType() == AccountType::Elyby || accountType() == AccountType::Offline;
-            break;
-        }
-        default: {
-            qDebug() << "Unrecognized elySkinsSetting";
-            session->wants_ely_patch = false;
-            break;
-        }
-    }
-
-    if (session->wants_ely_patch) {
-        session->authlib_injector_auth_url = "https://account.ely.by/api/authlib-injector";
-    }
-
-    if (data.type == AccountType::Custom) {
-        session->wants_authlib_injector = true;
-        session->authlib_injector_auth_url = data.authUrl;
-    }
+    session->uuid = uuidFromUsername(session->player_name).toString(QUuid::Id128);
+    session->user_type = QStringLiteral("offline");
+    session->account_type = QStringLiteral("offline");
+    session->session = QStringLiteral("-");
+    session->access_token = QStringLiteral("0");
+    session->wants_ely_patch = false;
+    session->wants_authlib_injector = false;
+    session->authlib_injector_auth_url.clear();
 }
 
 void MinecraftAccount::decrementUses()

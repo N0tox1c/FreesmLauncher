@@ -41,73 +41,6 @@
 #include <QUuid>
 
 namespace {
-void tokenToJSONV3(QJsonObject& parent, const Token& t, const char* tokenName)
-{
-    if (!t.persistent) {
-        return;
-    }
-    QJsonObject out;
-    if (t.issueInstant.isValid()) {
-        out["iat"] = QJsonValue(t.issueInstant.toMSecsSinceEpoch() / 1000);
-    }
-
-    if (t.notAfter.isValid()) {
-        out["exp"] = QJsonValue(t.notAfter.toMSecsSinceEpoch() / 1000);
-    }
-
-    bool save = false;
-    if (!t.token.isEmpty()) {
-        out["token"] = QJsonValue(t.token);
-        save = true;
-    }
-    if (!t.refresh_token.isEmpty()) {
-        out["refresh_token"] = QJsonValue(t.refresh_token);
-        save = true;
-    }
-    if (t.extra.size()) {
-        out["extra"] = QJsonObject::fromVariantMap(t.extra);
-        save = true;
-    }
-    if (save) {
-        parent[tokenName] = out;
-    }
-}
-
-Token tokenFromJSONV3(const QJsonObject& parent, const char* tokenName)
-{
-    Token out;
-    auto tokenObject = parent.value(tokenName).toObject();
-    if (tokenObject.isEmpty()) {
-        return out;
-    }
-    auto issueInstant = tokenObject.value("iat");
-    if (issueInstant.isDouble()) {
-        out.issueInstant = QDateTime::fromMSecsSinceEpoch(((int64_t)issueInstant.toDouble()) * 1000);
-    }
-
-    auto notAfter = tokenObject.value("exp");
-    if (notAfter.isDouble()) {
-        out.notAfter = QDateTime::fromMSecsSinceEpoch(((int64_t)notAfter.toDouble()) * 1000);
-    }
-
-    auto token = tokenObject.value("token");
-    if (token.isString()) {
-        out.token = token.toString();
-        out.validity = Validity::Assumed;
-    }
-
-    auto refresh_token = tokenObject.value("refresh_token");
-    if (refresh_token.isString()) {
-        out.refresh_token = refresh_token.toString();
-    }
-
-    auto extra = tokenObject.value("extra");
-    if (extra.isObject()) {
-        out.extra = extra.toObject().toVariantMap();
-    }
-    return out;
-}
-
 void profileToJSONV3(QJsonObject& parent, MinecraftProfile p, const char* tokenName)
 {
     if (p.id.isEmpty()) {
@@ -246,152 +179,35 @@ MinecraftProfile profileFromJSONV3(const QJsonObject& parent, const char* tokenN
     return out;
 }
 
-void entitlementToJSONV3(QJsonObject& parent, MinecraftEntitlement p)
-{
-    if (p.validity == Validity::None) {
-        return;
-    }
-    QJsonObject out;
-    out["ownsMinecraft"] = QJsonValue(p.ownsMinecraft);
-    out["canPlayMinecraft"] = QJsonValue(p.canPlayMinecraft);
-    parent["entitlement"] = out;
-}
-
-bool entitlementFromJSONV3(const QJsonObject& parent, MinecraftEntitlement& out)
-{
-    auto entitlementObject = parent.value("entitlement").toObject();
-    if (entitlementObject.isEmpty()) {
-        return false;
-    }
-    {
-        auto ownsMinecraftV = entitlementObject.value("ownsMinecraft");
-        auto canPlayMinecraftV = entitlementObject.value("canPlayMinecraft");
-        if (!ownsMinecraftV.isBool() || !canPlayMinecraftV.isBool()) {
-            qWarning() << "mandatory attributes are missing or of unexpected type";
-            return false;
-        }
-        out.canPlayMinecraft = canPlayMinecraftV.toBool(false);
-        out.ownsMinecraft = ownsMinecraftV.toBool(false);
-        out.validity = Validity::Assumed;
-    }
-    return true;
-}
-
 }  // namespace
 
 bool AccountData::resumeStateFromV3(QJsonObject data)
 {
-    bool migratingFromEPL = false;
-    auto typeV = data.value("type");
-    if (!typeV.isString()) {
-        qWarning() << "Failed to parse account data: type is missing.";
+    if (data.value("type").toString() != "Offline")
         return false;
-    }
-    auto typeS = typeV.toString();
-    if (typeS == "MSA") {
-        type = AccountType::MSA;
-    } else if (typeS == "Offline") {
-        type = AccountType::Offline;
-    } else if (typeS == "Elyby") {
-        type = AccountType::Elyby;
-    } else if (typeS == "Custom") {
-        type = AccountType::Custom;
-    } else if (typeS == "Ely") {
-        type = AccountType::Elyby;
-        migratingFromEPL = true;
-    } else {
-        qWarning() << "Failed to parse account data: type is not recognized.";
-        return false;
-    }
-
-    switch (type) {
-        case AccountType::MSA: {
-            auto clientIDV = data.value("msa-client-id");
-            if (clientIDV.isString()) {
-                clientID = clientIDV.toString();
-            }  // leave clientID empty if it doesn't exist or isn't a string
-            msaToken = tokenFromJSONV3(data, "msa");
-            userToken = tokenFromJSONV3(data, "utoken");
-            mojangservicesToken = tokenFromJSONV3(data, "xrp-mc");
-        } break;
-        case AccountType::Offline:
-            break;
-        case AccountType::Elyby: {
-            QJsonValue clientIDV;
-            if (migratingFromEPL) {
-                clientIDV = data.value("msa-client-id");
-            } else {
-                clientIDV = data.value("elyby-client-id");
-            }
-            if (clientIDV.isString()) {
-                clientID = clientIDV.toString();
-            }  // leave clientID empty if it doesn't exist or isn't a string
-            msaToken = tokenFromJSONV3(data, "msa");
-        } break;
-        case AccountType::Custom: {
-            clientID = data.value("custom-client-id").toString();
-            authUrl = data.value("auth-url").toString();
-            loginUrl = data.value("login-url").toString();
-            refreshUrl = data.value("refresh-url").toString();
-        }
-    }
-
-    yggdrasilToken = tokenFromJSONV3(data, "ygg");
-    // versions before 7.2 used "offline" as the offline token
-    if (yggdrasilToken.token == "offline")
-        yggdrasilToken.token = "0";
-
     minecraftProfile = profileFromJSONV3(data, "profile");
-    if (!entitlementFromJSONV3(data, minecraftEntitlement)) {
-        if (minecraftProfile.validity != Validity::None) {
-            minecraftEntitlement.canPlayMinecraft = true;
-            minecraftEntitlement.ownsMinecraft = true;
-            minecraftEntitlement.validity = Validity::Assumed;
-        }
-    }
-
-    validity_ = minecraftProfile.validity;
+    if (minecraftProfile.name.trimmed().isEmpty() || minecraftProfile.id.isEmpty())
+        return false;
+    type = AccountType::Offline;
+    minecraftProfile.validity = Validity::Certain;
+    validity_ = Validity::Certain;
+    accountState = AccountState::Offline;
     return true;
 }
 
 QJsonObject AccountData::saveState() const
 {
     QJsonObject output;
-
-    switch (type) {
-        case AccountType::MSA: {
-            output["type"] = "MSA";
-            output["msa-client-id"] = clientID;
-            tokenToJSONV3(output, msaToken, "msa");
-            tokenToJSONV3(output, userToken, "utoken");
-            tokenToJSONV3(output, mojangservicesToken, "xrp-mc");
-        } break;
-        case AccountType::Offline: {
-            output["type"] = "Offline";
-        } break;
-        case AccountType::Elyby: {
-            output["type"] = "Elyby";
-            output["elyby-client-id"] = clientID;
-            tokenToJSONV3(output, msaToken, "msa");
-        } break;
-        case AccountType::Custom: {
-            output["type"] = "Custom";
-            output["custom-client-id"] = clientID;
-            output["auth-url"] = authUrl;
-            output["login-url"] = loginUrl;
-            output["refresh-url"] = refreshUrl;
-        } break;
-    }
-
-    tokenToJSONV3(output, yggdrasilToken, "ygg");
+    if (type != AccountType::Offline)
+        return output;
+    output["type"] = "Offline";
     profileToJSONV3(output, minecraftProfile, "profile");
-    entitlementToJSONV3(output, minecraftEntitlement);
     return output;
 }
 
 QString AccountData::accessToken() const
 {
-    return yggdrasilToken.token;
+    return type == AccountType::Offline ? QStringLiteral("0") : QString();
 }
 
 QString AccountData::profileId() const

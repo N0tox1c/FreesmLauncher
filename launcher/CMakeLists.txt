@@ -230,16 +230,10 @@ set(MINECRAFT_SOURCES
     minecraft/auth/steps/OAuth2AuthCodeStep.cpp
     minecraft/auth/steps/OAuth2AuthCodeStep.h
 
-    minecraft/auth/steps/EntitlementsStep.cpp
-    minecraft/auth/steps/EntitlementsStep.h
     minecraft/auth/steps/GetSkinStep.cpp
     minecraft/auth/steps/GetSkinStep.h
     minecraft/auth/steps/LauncherLoginStep.cpp
     minecraft/auth/steps/LauncherLoginStep.h
-    minecraft/auth/steps/XboxAuthorizationStep.cpp
-    minecraft/auth/steps/XboxAuthorizationStep.h
-    minecraft/auth/steps/XboxUserStep.cpp
-    minecraft/auth/steps/XboxUserStep.h
 
     minecraft/auth/steps/ElyYggdrasilTokenStep.cpp
     minecraft/auth/steps/ElyYggdrasilTokenStep.h

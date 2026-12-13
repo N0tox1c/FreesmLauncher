@@ -52,18 +52,12 @@
    <attribute name="toolBarBreak">
     <bool>false</bool>
    </attribute>
-   <addaction name="actionAddMicrosoft"/>
    <addaction name="actionAddOffline"/>
-   <addaction name="actionAddElyby"/>
-   <addaction name="actionAddCustom"/>
-   <addaction name="actionRefresh"/>
    <addaction name="actionRemove"/>
    <addaction name="actionSetDefault"/>
    <addaction name="actionNoDefault"/>
       <addaction name="actionMoveUp"/>
       <addaction name="actionMoveDown"/>
-   <addaction name="separator"/>
-   <addaction name="actionManageSkins"/>
   </widget>
   <action name="actionSetDefault">
    <property name="text">
@@ -78,51 +72,14 @@
     <string>&amp;No Default</string>
    </property>
   </action>
-  <action name="actionManageSkins">
-   <property name="text">
-    <string>&amp;Manage Skins</string>
-   </property>
-   <property name="toolTip">
-    <string>Manage Skins</string>
-   </property>
-  </action>
-  <action name="actionAddMicrosoft">
-   <property name="text">
-    <string>&amp;Add Microsoft</string>
-   </property>
-  </action>
   <action name="actionAddOffline">
    <property name="text">
-    <string>Add &amp;Offline</string>
-   </property>
-  </action>
-  <action name="actionRefresh">
-   <property name="text">
-    <string>&amp;Refresh</string>
-   </property>
-   <property name="toolTip">
-    <string>Refresh the account tokens</string>
+    <string>Add local &amp;profile</string>
    </property>
   </action>
   <action name="actionRemove">
    <property name="text">
     <string>Remo&amp;ve</string>
-   </property>
-  </action>
-  <action name="actionAddElyby">
-   <property name="text">
-    <string>Add Ely.by</string>
-   </property>
-   <property name="toolTip">
-    <string>Add Ely.by account</string>
-   </property>
-  </action>
-  <action name="actionAddCustom">
-   <property name="text">
-    <string>Add Custom</string>
-   </property>
-   <property name="toolTip">
-    <string>Add custom authentication system account</string>
    </property>
   </action>
      <action name="actionMoveUp">

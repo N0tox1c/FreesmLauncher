@@ -112,6 +112,8 @@ const MinecraftAccountPtr AccountList::at(int i) const
 
 void AccountList::addAccount(const MinecraftAccountPtr account)
 {
+    if (!account || account->accountType() != AccountType::Offline || !account->hasProfile())
+        return;
     // NOTE: Do not allow adding something that's already there. We shouldn't let it continue
     // because of the signal / slot connections after this.
     if (m_accounts.contains(account)) {
@@ -395,7 +397,7 @@ QVariant AccountList::headerData(int section, [[maybe_unused]] Qt::Orientation o
                 case ProfileNameColumn:
                     return tr("Minecraft username associated with the account.");
                 case TypeColumn:
-                    return tr("Type of the account (MSA or Offline)");
+                    return tr("Local player profile");
                 case StatusColumn:
                     return tr("Current status of the account.");
                 default:
@@ -448,7 +450,7 @@ bool AccountList::setData(const QModelIndex& idx, const QVariant& value, int rol
 bool AccountList::loadList()
 {
     if (m_listFilePath.isEmpty()) {
-        qCritical() << "Can't load Mojang account list. No file path given and no default set.";
+        qCritical() << "Can't load local profile list. No file path given and no default set.";
         return false;
     }
 
@@ -516,7 +518,7 @@ bool AccountList::loadV3(QJsonObject& root)
 bool AccountList::saveList()
 {
     if (m_listFilePath.isEmpty()) {
-        qCritical() << "Can't save Mojang account list. No file path given and no default set.";
+        qCritical() << "Can't save local profile list. No file path given and no default set.";
         return false;
     }
 
@@ -587,10 +589,9 @@ void AccountList::setListFilePath(QString path, bool autosave)
 
 bool AccountList::anyAccountIsValid()
 {
-    for (auto account : m_accounts) {
-        if (account->ownsMinecraft()) {
+    for (const auto& account : m_accounts) {
+        if (account->accountType() == AccountType::Offline && account->hasProfile())
             return true;
-        }
     }
     return false;
 }
@@ -619,16 +620,7 @@ void AccountList::fillQueue()
 
 void AccountList::requestRefresh(QString accountId)
 {
-    auto index = m_refreshQueue.indexOf(accountId);
-    if (index != -1) {
-        m_refreshQueue.removeAt(index);
-    }
-    m_refreshQueue.push_front(accountId);
-    m_explicitRefreshes.insert(accountId);
-    qDebug() << "AccountList: Pushed account with internal ID" << accountId << "to the front of the queue";
-    if (!isActive()) {
-        tryNext();
-    }
+    Q_UNUSED(accountId);
 }
 
 void AccountList::queueRefresh(QString accountId)
