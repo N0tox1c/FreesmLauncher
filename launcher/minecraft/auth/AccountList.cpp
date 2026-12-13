@@ -35,6 +35,7 @@
 
 #include "AccountList.h"
 #include "AccountData.h"
+#include <utility>
 
 #include <QDir>
 #include <QFile>
@@ -424,7 +425,12 @@ bool AccountList::loadList()
         qWarning() << "Cannot read local profile store:" << file.errorString();
         return false;
     }
-    const auto json = Json::requireObject(file.readAll(), "local profile list");
+    const auto bytes = file.readAll();
+    if (file.error() != QFileDevice::NoError) {
+        qWarning() << "Cannot completely read local profile store:" << file.errorString();
+        return false;
+    }
+    const auto json = Json::requireObject(bytes, "local profile list");
     if (!json) {
         qWarning() << "Cannot parse local profile store:" << json.error();
         return false;

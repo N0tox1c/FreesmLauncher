@@ -18,7 +18,6 @@
   darwin,
   gamemode,
   nix-filter,
-  msaClientID ? null,
   gamemodeSupport ? stdenv.hostPlatform.isLinux,
 }: let
   isDarwin = stdenv.hostPlatform.isDarwin;
@@ -64,7 +63,6 @@ in
           cmark
           ghc_filesystem
           kdePackages.qtbase
-          kdePackages.qtnetworkauth
           kdePackages.quazip
           libarchive
           tomlplusplus
@@ -77,9 +75,6 @@ in
 
       cmakeFlags =
         [(lib.cmakeFeature "Launcher_BUILD_PLATFORM" "nixpkgs")]
-        ++ lib.optionals (msaClientID != null) [
-          (lib.cmakeFeature "Launcher_MSA_CLIENT_ID" msaClientID)
-        ]
         ++ lib.optionals (lib.versionOlder kdePackages.qtbase.version "6")
         [
           (lib.cmakeFeature "Launcher_QT_VERSION_MAJOR" "5")

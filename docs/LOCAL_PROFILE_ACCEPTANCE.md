@@ -15,6 +15,14 @@ Scope: launcher-owned local player profiles for lawful local play and servers th
 | Windows installable and portable distribution | existing upstream packaging retained | build and artifacts pending |
 | Local multiplayer on explicitly configured offline server | client uses local identity; server unchanged | manual integration test pending |
 
+## Evidence recorded during source review
+
+- Revision `1c0be30ab880c5b42ff29877725ea6499a8dc56e`: recursive Git tree contains 2,326 entries; response was not truncated. No removed authentication modules or dialogs remain in the audited source paths.
+- At that revision, every literal .cpp/.h/.ui/.qrc path listed in launcher/CMakeLists.txt resolved to an existing Git tree entry; Qt NetworkAuth is not linked. This is a path consistency check, not a CMake configure or C++ compile.
+- Independent Python standard-library computation of the Java-compatible name-based UUID for Steve matched the regression fixture: `5627dd98e6be3c21b8a8e92344183641`. This is a reference-vector check, not execution of the C++ test.
+- GitHub Actions reported no runs for the previously checked head. Local git ls-remote failed with DNS resolution for github.com; Qt6Core and Qt build tools were not found in the local environment.
+- Remaining build and runtime gates are pending. Do not treat source review as test execution.
+
 ## Release gates
 
 - Build the fork with the upstream Build workflow or locally using the documented CMake preset.

@@ -66,6 +66,7 @@ private slots:
         QCOMPARE(list.defaultAccount()->profileName(), QString("LocalUser"));
         QVERIFY(!list.at(0)->saveToJson().contains("ygg"));
         QVERIFY(!AccountIdentifier(profile->profileId(), "msa").isValid());
+        QVERIFY(!AccountIdentifier(QString(32, QChar('z')), "offline").isValid());
         QVERIFY(!AccountIdentifier(profile->profileId(), "offline", "https://example.invalid").isValid());
     }
 
@@ -77,7 +78,7 @@ private slots:
         const QByteArray original("{ invalid json");
         QFile file(path);
         QVERIFY(file.open(QIODevice::WriteOnly));
-        QCOMPARE(file.write(original), original.size());
+        QCOMPARE(file.write(original), qint64(original.size()));
         file.close();
         AccountList list;
         list.setListFilePath(path, true);

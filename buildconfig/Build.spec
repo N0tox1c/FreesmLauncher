@@ -17,9 +17,7 @@
 
 %bcond_with qt6
 
-# Change this variables if you want to use custom keys
-# Leave blank if you want to build PrismLauncher without MSA id or curseforge api key
-%define msa_id default
+# Set a custom CurseForge API key if required.
 %define curseforge_key default
 
 %if %{with qt6}
@@ -79,9 +77,6 @@ sed -i -e "s|\$ORIGIN/||" -e "s|\${TODAY}|unknown|" CMakeLists.txt
 %cmake \
     -DLauncher_QT_VERSION_MAJOR="%{qt_major}" \
     -DLauncher_BUILD_PLATFORM="openSUSE" \
-    %if "%{msa_id}" != "default"
-    -DLauncher_MSA_CLIENT_ID="%{msa_id}" \
-    %endif
     %if "%{curseforge_key}" != "default"
     -DLauncher_CURSEFORGE_API_KEY="%{curseforge_key}" \
     %endif

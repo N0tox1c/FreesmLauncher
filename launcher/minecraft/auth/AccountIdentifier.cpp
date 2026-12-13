@@ -56,6 +56,11 @@ bool AccountIdentifier::isValid() const
 {
     if (m_profileId.size() != 32)
         return false;
+    for (const auto ch : m_profileId) {
+        const auto cp = ch.unicode();
+        if (!((cp >= '0' && cp <= '9') || (cp >= 'a' && cp <= 'f') || (cp >= 'A' && cp <= 'F')))
+            return false;
+    }
 
     static const QSet<QString> validAccountTypes = { "", "offline" };
     if (!validAccountTypes.contains(m_accountType))

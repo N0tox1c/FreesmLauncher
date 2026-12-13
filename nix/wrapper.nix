@@ -25,7 +25,6 @@
   udev,
   vulkan-loader,
   xrandr,
-  msaClientID ? null,
   controllerSupport ? stdenv.hostPlatform.isLinux,
   gamemodeSupport ? stdenv.hostPlatform.isLinux,
   textToSpeechSupport ? stdenv.hostPlatform.isLinux,
@@ -51,7 +50,7 @@ assert lib.assertMsg (
   isLinux = stdenv.hostPlatform.isLinux;
 
   launcher = freesmlauncher-unwrapped.override {
-    inherit msaClientID gamemodeSupport;
+    inherit gamemodeSupport;
   };
 
   runtimePrograms = [mesa-demos pciutils xrandr];

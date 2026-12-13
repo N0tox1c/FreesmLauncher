@@ -1089,7 +1089,9 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         // Keep the upstream account store untouched, including any old credentials.
         m_accounts->setListFilePath("local-accounts.json", true);
         // Import only existing local profiles on the first start. Never write the old credential store.
-        if (!QFileInfo::exists("local-accounts.json") && QFileInfo::exists("accounts.json")) {
+        const QFileInfo localStore("local-accounts.json");
+        const bool hasLocalStore = localStore.exists() || localStore.isSymLink();
+        if (!hasLocalStore && QFileInfo::exists("accounts.json")) {
             QFile legacy("accounts.json");
             if (legacy.open(QIODevice::ReadOnly)) {
                 const auto old = QJsonDocument::fromJson(legacy.readAll());
@@ -1099,7 +1101,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
                         m_accounts->saveList();
                 }
             }
-        } else if (QFileInfo::exists("local-accounts.json")) {
+        } else if (hasLocalStore) {
             if (!m_accounts->loadList()) {
                 QMessageBox::warning(nullptr, tr("Local profiles"),
                     tr("The local-accounts.json file could not be read. It has been preserved. "
