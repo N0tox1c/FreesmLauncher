@@ -57,16 +57,12 @@ bool AccountIdentifier::isValid() const
     if (m_profileId.size() != 32)
         return false;
 
-    static const QSet<QString> validAccountTypes = { "", "msa", "elyby", "custom", "offline" };
+    static const QSet<QString> validAccountTypes = { "", "offline" };
     if (!validAccountTypes.contains(m_accountType))
         return false;
 
-    if (m_accountType == "custom" && !m_authUrl.isEmpty()) {
-        QString errorString;
-        UrlUtils::httpFromUserInput(m_authUrl, &errorString);
-        if (!errorString.isEmpty())
-            return false;
-    }
+    if (!m_authUrl.isEmpty())
+        return false;
 
     return true;
 }
@@ -99,10 +95,6 @@ bool AccountIdentifier::matches(const MinecraftAccount& account) const
     if (!m_accountType.isEmpty() && m_accountType != account.typeString())
         return false;
 
-    if (m_accountType == "custom" && !m_authUrl.isEmpty()) {
-        if (authUrl() != account.accountData()->authUrl)
-            return false;
-    }
 
     return true;
 }

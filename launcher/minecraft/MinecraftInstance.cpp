@@ -247,15 +247,6 @@ void MinecraftInstance::loadSpecificSettings()
         m_settings->registerOverride(global_settings->getSetting("QuitAfterGameStop"), miscellaneousOverride);
         m_settings->registerOverride(global_settings->getSetting("CopyIngameScreenshots"), miscellaneousOverride);
 
-        // Elyby
-        auto elybyOverride = m_settings->registerSetting("OverrideElyby", false);
-        m_settings->registerOverride(global_settings->getSetting("UseElySkins"), elybyOverride);
-
-        // Injectors
-        auto injectorsOverride = m_settings->registerSetting("OverrideInjectors", false);
-        m_settings->registerOverride(global_settings->getSetting("InjectorUid"), injectorsOverride);
-        m_settings->registerOverride(global_settings->getSetting("InjectorVersion"), injectorsOverride);
-
         // Legacy-related options
         auto legacySettings = m_settings->registerSetting("OverrideLegacySettings", false);
         m_settings->registerOverride(global_settings->getSetting("OnlineFixes"), legacySettings);

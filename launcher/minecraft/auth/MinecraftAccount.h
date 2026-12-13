@@ -47,7 +47,6 @@
 #include "AuthSession.h"
 #include "QObjectPtr.h"
 #include "Usable.h"
-#include "minecraft/auth/AuthFlow.h"
 
 class SettingsObject;
 class Task;
@@ -56,25 +55,7 @@ class MinecraftAccount;
 using MinecraftAccountPtr = shared_qobject_ptr<MinecraftAccount>;
 Q_DECLARE_METATYPE(MinecraftAccountPtr)
 
-/**
- * A profile within someone's Mojang account.
- *
- * Currently, the profile system has not been implemented by Mojang yet,
- * but we might as well add some things for it in Prism Launcher right now so
- * we don't have to rip the code to pieces to add it later.
- */
-struct AccountProfile {
-    QString id;
-    QString name;
-    bool legacy;
-};
-
-/**
- * Object that stores information about a certain Mojang account.
- *
- * Said information may include things such as that account's username, client token, and access
- * token if the user chose to stay logged in.
- */
+/** Local player profile; no remote authentication credentials. */
 class MinecraftAccount : public QObject, public Usable {
     Q_OBJECT
    public: /* construction */
@@ -95,14 +76,6 @@ class MinecraftAccount : public QObject, public Usable {
 
     //! Saves a MinecraftAccount to a JSON object and returns it.
     QJsonObject saveToJson() const;
-
-   public: /* manipulation */
-    shared_qobject_ptr<AuthFlow> login(bool useDeviceCode = false);
-    shared_qobject_ptr<AuthFlow> login(QString password);
-
-    shared_qobject_ptr<AuthFlow> refresh();
-
-    shared_qobject_ptr<AuthFlow> currentTask();
 
    public: /* queries */
     QString internalId() const { return data.internalId; }
@@ -154,14 +127,9 @@ class MinecraftAccount : public QObject, public Usable {
    protected: /* variables */
     AccountData data;
 
-    // current task we are executing here
-    shared_qobject_ptr<AuthFlow> m_currentTask;
 
    protected: /* methods */
     void incrementUses() override;
     void decrementUses() override;
 
-   private slots:
-    void authSucceeded();
-    void authFailed(QString reason);
 };

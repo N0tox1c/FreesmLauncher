@@ -35,7 +35,6 @@
 
 #include "AccountList.h"
 #include "AccountData.h"
-#include "tasks/Task.h"
 
 #include <QDir>
 #include <QFile>
@@ -558,20 +557,8 @@ bool AccountList::anyAccountIsValid()
     return false;
 }
 
-void AccountList::fillQueue()
-{
 
-}
 
-void AccountList::requestRefresh(QString accountId)
-{
-    Q_UNUSED(accountId);
-}
-
-void AccountList::queueRefresh(QString accountId)
-{
-    Q_UNUSED(accountId);
-}
 
 
 

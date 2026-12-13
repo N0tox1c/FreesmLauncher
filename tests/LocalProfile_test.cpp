@@ -46,6 +46,26 @@ private slots:
         QVERIFY(!MinecraftAccount::createOffline(" "));
     }
 
+    void legacyImport()
+    {
+        auto profile = MinecraftAccount::createOffline("LocalUser");
+        QVERIFY(profile);
+        auto local = profile->saveToJson();
+        local["active"] = true;
+        local["ygg"] = QJsonObject{{"token", "legacy-value"}};
+        auto remote = local;
+        remote["type"] = "MSA";
+        QJsonObject root{{"formatVersion", 3}, {"accounts", QJsonArray{remote, local, local}}};
+        AccountList list;
+        QVERIFY(list.loadV3(root));
+        QCOMPARE(list.count(), 1);
+        QVERIFY(list.defaultAccount());
+        QCOMPARE(list.defaultAccount()->profileName(), QString("LocalUser"));
+        QVERIFY(!list.at(0)->saveToJson().contains("ygg"));
+        QVERIFY(!AccountIdentifier(profile->profileId(), "msa").isValid());
+        QVERIFY(!AccountIdentifier(profile->profileId(), "offline", "https://example.invalid").isValid());
+    }
+
     void listPersistence()
     {
         QTemporaryDir directory;

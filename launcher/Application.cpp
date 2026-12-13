@@ -825,13 +825,6 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("AutomaticJavaDownload", defaultEnableAutoJava);
         m_settings->registerSetting("UserAskedAboutAutomaticJavaDownload", false);
 
-        // Elyby settings
-        m_settings->registerSetting("UseElySkins", 2);
-
-        // Injectors
-        m_settings->registerSetting("InjectorUid", "moe.yushi.authlibinjector");
-        m_settings->registerSetting("InjectorVersion", "");
-
         // Legacy settings
         m_settings->registerSetting("OnlineFixes", false);
 
@@ -2008,15 +2001,7 @@ QString Application::getJarPath(const QString& jarFile)
     return {};
 }
 
-QString Application::getMSAClientID()
-{
-    return {};
-}
 
-QString Application::getElybyClientID()
-{
-    return BuildConfig.ELYBY_CLIENT_ID;
-}
 
 QString Application::getFlameAPIKey()
 {

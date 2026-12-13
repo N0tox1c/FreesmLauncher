@@ -51,7 +51,6 @@
 #include <QPainter>
 
 #include "minecraft/auth/AccountData.h"
-#include "minecraft/auth/AuthFlow.h"
 #include "settings/SettingsObject.h"
 
 MinecraftAccount::MinecraftAccount(QObject* parent) : QObject(parent)
@@ -110,55 +109,11 @@ QPixmap MinecraftAccount::getFace(int width, int height) const
     return skin.scaled(width, height, Qt::KeepAspectRatio);
 }
 
-shared_qobject_ptr<AuthFlow> MinecraftAccount::login(bool useDeviceCode)
-{
-    Q_ASSERT(m_currentTask.get() == nullptr);
 
-    m_currentTask.reset(new AuthFlow(&data, useDeviceCode ? AuthFlow::Action::DeviceCode : AuthFlow::Action::Login));
-    connect(m_currentTask.get(), &Task::succeeded, this, &MinecraftAccount::authSucceeded);
-    connect(m_currentTask.get(), &Task::failed, this, &MinecraftAccount::authFailed);
-    connect(m_currentTask.get(), &Task::aborted, this, [this] { authFailed(tr("Aborted")); });
-    emit activityChanged(true);
-    return m_currentTask;
-}
 
-shared_qobject_ptr<AuthFlow> MinecraftAccount::login(QString password)
-{
-    Q_ASSERT(m_currentTask.get() == nullptr);
 
-    m_currentTask.reset(new AuthFlow(&data, AuthFlow::Action::Login, std::move(password)));
-    connect(m_currentTask.get(), &Task::succeeded, this, &MinecraftAccount::authSucceeded);
-    connect(m_currentTask.get(), &Task::failed, this, &MinecraftAccount::authFailed);
-    connect(m_currentTask.get(), &Task::aborted, this, [this] { authFailed(tr("Aborted")); });
-    emit activityChanged(true);
 
-    return m_currentTask;
-}
 
-shared_qobject_ptr<AuthFlow> MinecraftAccount::refresh()
-{
-    return nullptr;
-}
-
-shared_qobject_ptr<AuthFlow> MinecraftAccount::currentTask()
-{
-    return m_currentTask;
-}
-
-void MinecraftAccount::authSucceeded()
-{
-    m_currentTask.reset();
-    emit changed();
-    emit activityChanged(false);
-}
-
-void MinecraftAccount::authFailed(QString reason)
-{
-    data.errorString = reason;
-    m_currentTask.reset();
-    emit changed();
-    emit activityChanged(false);
-}
 
 QString MinecraftAccount::displayName() const
 {
@@ -167,7 +122,7 @@ QString MinecraftAccount::displayName() const
 
 bool MinecraftAccount::isActive() const
 {
-    return !m_currentTask.isNull();
+    return false;
 }
 
 bool MinecraftAccount::shouldRefresh() const
