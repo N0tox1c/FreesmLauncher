@@ -1,0 +1,64 @@
+name: Publish tested Windows MSVC preview
+
+on:
+  push:
+    branches:
+      - feat/local-profile-only
+    paths:
+      - .github/workflows/publish-windows-preview.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-windows-preview-7d3b034
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'N0tox1c/FreesmLauncher'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: '49154505686'
+      BUILD_SHA: 7d3b034487feb894e943d495c62d4c6ac2f4cec6
+      RELEASE_TAG: v0.1.0-local-preview.1
+    steps:
+      - name: Verify completed build and commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -e --arg sha "$BUILD_SHA" '.head_sha == $sha and .conclusion == "success" and .name == "Windows MSVC quick build"'
+      - name: Download exact tested artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          gh run download "$RUN_ID" -n FreesmLauncher-Windows-MSVC-Setup-7d3b034-Release -D installer
+          gh run download "$RUN_ID" -n FreesmLauncher-Windows-MSVC-Portable-7d3b034-Release -D portable
+          gh run download "$RUN_ID" -n FreesmLauncher-Windows-MSVC-7d3b034-Release -D binaries
+          test -s installer/FreesmLauncher-Setup.exe
+          test -s portable/freesmlauncher.exe
+          test -s binaries/freesmlauncher.exe
+          cp installer/FreesmLauncher-Setup.exe assets/FreesmLauncher-Setup.exe
+          (cd portable && zip -qr ../assets/FreesmLauncher-Windows-MSVC-x64-Portable.zip .)
+          (cd binaries && zip -qr ../assets/FreesmLauncher-Windows-MSVC-x64.zip .)
+          (cd assets && sha256sum *.exe *.zip > SHA256SUMS.txt)
+      - name: Publish preview release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          cat > notes.md <<'EOF'
+          Windows x64 MSVC Release preview, built from commit 7d3b034487feb894e943d495c62d4c6ac2f4cec6.
+          Build, LocalProfile and LocalProfileSourceGuard tests, and packaging passed in Actions run 49154505686.
+          Manual game launch and LAN integration testing are still pending. Intended for legitimately available game installations and local servers that explicitly support local profiles.
+          Unsigned binaries. SHA256SUMS.txt lists the checksums of the published files.
+          EOF
+          gh release create "$RELEASE_TAG" assets/* --target "$BUILD_SHA" --title "Freesm Launcher — Windows MSVC preview 1" --notes-file notes.md --prerelease --latest=false
