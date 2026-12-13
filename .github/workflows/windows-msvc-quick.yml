@@ -1,0 +1,77 @@
+name: Windows MSVC quick build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/local-profile-only
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-msvc-quick-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64 MSVC Release
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      ARTIFACT_NAME: Windows-MSVC-Qt6
+      BUILD_PLATFORM: fork
+      BUILD_TYPE: Release
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Source guard
+        run: cmake -DSOURCE_ROOT=. -P tests/LocalProfileSourceGuard.cmake
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-dependencies
+        with:
+          build-type: Release
+          artifact-name: Windows-MSVC
+          vcvars-arch: amd64
+          qt-version: 6.11.2
+
+      - name: Configure MSVC
+        shell: pwsh
+        run: |
+          cmake --preset ci -D VCPKG_HOST_TRIPLET=x64-windows -D VCPKG_TARGET_TRIPLET=x64-windows -D BUILD_TESTING=ON -D ENABLE_LTO=OFF -D Launcher_UPDATER_GITHUB_REPO=https://github.com/N0tox1c/FreesmLauncher
+
+      - name: Build Release
+        run: cmake --build --preset ci --config Release
+
+      - name: Quick regression tests
+        shell: pwsh
+        run: |
+          ctest --preset ci --build-config Release -R "^LocalProfile(SourceGuard)?$" --no-tests=error --output-on-failure
+
+      - name: Get short version
+        id: version
+        shell: bash
+        run: echo "version=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Package unsigned Windows installer and portable
+        uses: ./.github/actions/package/windows
+        env:
+          CI_HAS_ACCESS_TO_AZURE: ''
+        with:
+          version: ${{ steps.version.outputs.version }}
+          build-type: Release
+          artifact-name: Windows-MSVC
+          azure-client-id: ''
+          azure-tenant-id: ''
+          azure-subscription-id: ''
+
+      - name: Verify installer exists
+        shell: pwsh
+        run: |
+          if (!(Test-Path FreesmLauncher-Setup.exe -PathType Leaf)) { throw "Installer missing" }
+          if (!(Test-Path install/freesmlauncher.exe -PathType Leaf)) { throw "Launcher missing" }
+          Get-FileHash FreesmLauncher-Setup.exe -Algorithm SHA256 | Format-List
