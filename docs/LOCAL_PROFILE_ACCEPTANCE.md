@@ -8,6 +8,8 @@ Scope: launcher-owned local player profiles for lawful local play and servers th
 | Local profile persistence without credentials | implemented | Qt regression test added; execution pending |
 | Migration of existing offline profiles only | implemented | Qt regression test added; execution pending |
 | Corrupt profile store preservation | implemented | Qt regression test added; execution pending |
+| Profile lifetime across normal and cached-resource launch | implemented | Qt regression test added; integration pending |
+| Source-only regression guard | implemented | runnable separately from Qt |
 | Profile selector accept/cancel and duplicate-name handling | implemented | manual UI test pending |
 | Remote OAuth, Xbox, entitlement and profile setup modules removed | implemented | source/dependency review performed; compilation pending |
 | Remote login and authentication settings removed | implemented | Qt UI review performed; runtime pending |
@@ -26,7 +28,8 @@ Scope: launcher-owned local player profiles for lawful local play and servers th
 ## Release gates
 
 - Build the fork with the upstream Build workflow or locally using the documented CMake preset.
-- Run ctest, including LocalProfile.
+- Run the source-only guard from the repository root: `cmake -DSOURCE_ROOT=. -P tests/LocalProfileSourceGuard.cmake`.
+- Run ctest, including LocalProfile and LocalProfileSourceGuard.
 - Start from an empty launcher data directory and create a local profile. Restart and confirm nickname, UUID and default profile persist.
 - Import an existing offline profile from the old accounts.json; confirm online accounts are ignored and the original file is untouched.
 - Verify selecting a profile with no default returns an accepted result, while cancel aborts the launch; verify duplicates and control characters are rejected.

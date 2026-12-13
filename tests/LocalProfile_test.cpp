@@ -105,6 +105,31 @@ private slots:
         QVERIFY(!list.at(1));
     }
 
+    void profileLifetimeAndDuplicates()
+    {
+        AccountList list;
+        auto original = MinecraftAccount::createOffline("Player");
+        auto duplicate = MinecraftAccount::createOffline("Player");
+        QVERIFY(original);
+        QVERIFY(duplicate);
+        list.addAccount(original);
+        list.setDefaultAccount(original);
+        list.addAccount(duplicate);
+        QCOMPARE(list.count(), 1);
+        QVERIFY(list.at(0) == original);
+        QVERIFY(list.defaultAccount() == original);
+        {
+            UseLock use(original.get());
+            QVERIFY(original->isInUse());
+            list.removeAccount(list.index(0, 0));
+            QCOMPARE(list.count(), 1);
+        }
+        QVERIFY(!original->isInUse());
+        list.removeAccount(list.index(0, 0));
+        QCOMPARE(list.count(), 0);
+        QVERIFY(!list.defaultAccount());
+    }
+
     void listPersistence()
     {
         QTemporaryDir directory;

@@ -1234,9 +1234,10 @@ LaunchTask* MinecraftInstance::createLaunchTask(AuthSessionPtr session, Minecraf
     }
 
 
-    // if we aren't in offline mode
-    if (session->launchMode != LaunchMode::Offline) {
+    // Profile lifetime and resource download policy are independent.
+    if (session->launchMode != LaunchMode::Demo)
         process->appendStep(makeShared<ClaimAccount>(pptr, session));
+    if (session->launchMode != LaunchMode::Offline) {
         for (auto t : createUpdateTask()) {
             process->appendStep(makeShared<TaskStepWrapper>(pptr, t));
         }

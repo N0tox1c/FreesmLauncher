@@ -116,31 +116,12 @@ void AccountList::addAccount(const MinecraftAccountPtr account)
         return;
     }
 
-    // hook up notifications for changes in the account
-    connect(account.get(), &MinecraftAccount::changed, this, &AccountList::accountChanged);
-    connect(account.get(), &MinecraftAccount::activityChanged, this, &AccountList::accountActivityChanged);
-
-    // override/replace existing account with the same ID
-    auto existingAccount = findAccountById(AccountIdentifier{ *account });
-    if (existingAccount.found()) {
-        qDebug() << "Replacing old account with a new one with the same profile ID!";
-
-        auto idx = existingAccount.index;
-        MinecraftAccountPtr existingAccountPtr = m_accounts[idx];
-        if (existingAccountPtr->isInUse()) {
-            account->disconnect(this);
-            return;
-        }
-        m_accounts[idx] = account;
-        if (m_defaultAccount == existingAccountPtr) {
-            m_defaultAccount = account;
-        }
-        // disconnect notifications for changes in the account being replaced
-        existingAccountPtr->disconnect(this);
-        emit dataChanged(index(idx), index(idx, columnCount(QModelIndex()) - 1));
-        onListChanged();
+    if (findAccountById(AccountIdentifier{ *account }).found()) {
+        qDebug() << "Local profile already exists; keeping the stored profile.";
         return;
     }
+    connect(account.get(), &MinecraftAccount::changed, this, &AccountList::accountChanged);
+    connect(account.get(), &MinecraftAccount::activityChanged, this, &AccountList::accountActivityChanged);
 
     // if we don't have this profileId yet, add the account to the end
     int row = m_accounts.count();
@@ -215,7 +196,13 @@ void AccountList::setDefaultAccount(MinecraftAccountPtr newAccount)
 
 void AccountList::accountChanged()
 {
-    // the list changed. there is no doubt.
+    const auto* changedAccount = qobject_cast<MinecraftAccount*>(sender());
+    for (int row = 0; row < count(); ++row) {
+        if (at(row).get() == changedAccount) {
+            emit dataChanged(index(row), index(row, NUM_COLUMNS - 1));
+            break;
+        }
+    }
     onListChanged();
 }
 
