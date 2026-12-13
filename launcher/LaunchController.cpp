@@ -80,7 +80,8 @@ void LaunchController::decideAccount()
         return;
     m_accountToUse = nullptr;
     auto* accounts = APPLICATION->accounts();
-    const auto instanceId = m_instance->settings()->get("InstanceAccountId").toString();
+    const auto instanceId = m_instance->settings()->get("UseAccountForInstance").toBool()
+        ? m_instance->settings()->get("InstanceAccountId").toString() : QString();
     const auto instanceAccount = accounts->findAccountById(AccountIdentifier{ instanceId });
     m_accountToUse = instanceAccount.found() ? accounts->at(instanceAccount.index) : accounts->defaultAccount();
     if (m_accountToUse)

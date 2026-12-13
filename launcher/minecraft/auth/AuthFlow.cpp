@@ -32,31 +32,7 @@ void AuthFlow::executeTask()
     succeed();
 }
 
-void AuthFlow::nextStep()
-{
-    if (!Task::isRunning()) {
-        return;
-    }
-    if (m_steps.size() == 0) {
-        // we got to the end without an incident... assume this is all.
-        m_currentStep.reset();
-        succeed();
-        return;
-    }
-    m_currentStep = m_steps.front();
-    qDebug() << "AuthFlow:" << m_currentStep->describe();
-    setStatus(m_currentStep->describe());
-    m_steps.pop_front();
-    connect(m_currentStep.get(), &AuthStep::finished, this, &AuthFlow::stepFinished);
 
-    m_currentStep->perform();
-}
-
-void AuthFlow::stepFinished(AccountTaskState resultingState, QString message)
-{
-    if (changeState(resultingState, message))
-        nextStep();
-}
 
 bool AuthFlow::changeState(AccountTaskState newState, QString reason)
 {
@@ -69,9 +45,7 @@ bool AuthFlow::changeState(AccountTaskState newState, QString reason)
             return true;
         }
         case AccountTaskState::STATE_WORKING: {
-            if (!m_currentStep) {
-                setStatus(tr("Preparing to log in..."));
-            }
+            setStatus(tr("Preparing local profile..."));
             m_data->accountState = AccountState::Working;
             return true;
         }
@@ -127,8 +101,6 @@ bool AuthFlow::changeState(AccountTaskState newState, QString reason)
 }
 bool AuthFlow::abort()
 {
-    if (m_currentStep)
-        m_currentStep->abort();
     emitAborted();
     return true;
 }

@@ -118,6 +118,8 @@
 #include "MTPixmapCache.h"
 
 #include <minecraft/auth/AccountList.h>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include "icons/IconList.h"
 #include "net/HttpMetaCache.h"
 
@@ -1093,7 +1095,20 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         qInfo() << "Loading accounts...";
         // Keep the upstream account store untouched, including any old credentials.
         m_accounts->setListFilePath("local-accounts.json", true);
-        m_accounts->loadList();
+        // Import only existing local profiles on the first start. Never write the old credential store.
+        if (!QFileInfo::exists("local-accounts.json") && QFileInfo::exists("accounts.json")) {
+            QFile legacy("accounts.json");
+            if (legacy.open(QIODevice::ReadOnly)) {
+                const auto old = QJsonDocument::fromJson(legacy.readAll());
+                if (old.isObject() && old.object().value("formatVersion").toInt() == 3) {
+                    auto root = old.object();
+                    if (m_accounts->loadV3(root))
+                        m_accounts->saveList();
+                }
+            }
+        } else {
+            m_accounts->loadList();
+        }
         qInfo() << "<> Accounts loaded.";
     }
 
@@ -2095,7 +2110,7 @@ bool Application::handleDataMigration(const QString& currentData, const QString&
         filters.append(equals(configFile));
         filters.append(equals(BuildConfig.LAUNCHER_CONFIGFILE));  // it's possible that we already used that directory before
         filters.append(startsWith("logs/"));
-        filters.append(equals("accounts.json"));
+        filters.append(equals("local-accounts.json"));
         filters.append(startsWith("accounts/"));
         filters.append(startsWith("assets/"));
         filters.append(startsWith("icons/"));

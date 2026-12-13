@@ -69,12 +69,6 @@ MinecraftAccountPtr MinecraftAccount::loadFromJsonV3(const QJsonObject& json)
     return nullptr;
 }
 
-MinecraftAccountPtr MinecraftAccount::createBlankMSA()
-{
-    MinecraftAccountPtr account(new MinecraftAccount());
-    account->data.type = AccountType::MSA;
-    return account;
-}
 
 MinecraftAccountPtr MinecraftAccount::createOffline(const QString& username)
 {
@@ -90,26 +84,7 @@ MinecraftAccountPtr MinecraftAccount::createOffline(const QString& username)
     return account;
 }
 
-MinecraftAccountPtr MinecraftAccount::createBlankElyby()
-{
-    MinecraftAccountPtr account(new MinecraftAccount());
-    account->data.type = AccountType::Elyby;
-    return account;
-}
 
-MinecraftAccountPtr MinecraftAccount::createCustom(const QString& login,
-                                                   const QString& authUrl,
-                                                   const QString& loginUrl,
-                                                   const QString& refreshUrl)
-{
-    MinecraftAccountPtr account(new MinecraftAccount());
-    account->data.type = AccountType::Custom;
-    account->data.accountLogin = login;
-    account->data.authUrl = authUrl;
-    account->data.loginUrl = loginUrl;
-    account->data.refreshUrl = refreshUrl;
-    return account;
-}
 
 QJsonObject MinecraftAccount::saveToJson() const
 {
@@ -179,71 +154,15 @@ void MinecraftAccount::authSucceeded()
 
 void MinecraftAccount::authFailed(QString reason)
 {
-    switch (m_currentTask->taskState()) {
-        case AccountTaskState::STATE_OFFLINE:
-        case AccountTaskState::STATE_DISABLED: {
-            // NOTE: user will need to fix this themselves.
-        }
-        case AccountTaskState::STATE_FAILED_SOFT: {
-            // NOTE: this doesn't do much. There was an error of some sort.
-        } break;
-        case AccountTaskState::STATE_FAILED_HARD: {
-            if (accountType() == AccountType::MSA) {
-                data.msaToken.token = QString();
-                data.msaToken.refresh_token = QString();
-                data.msaToken.validity = Validity::None;
-                data.validity_ = Validity::None;
-            } else {
-                data.yggdrasilToken.token = QString();
-                data.yggdrasilToken.validity = Validity::None;
-                data.validity_ = Validity::None;
-            }
-            emit changed();
-        } break;
-        case AccountTaskState::STATE_FAILED_GONE: {
-            data.validity_ = Validity::None;
-            emit changed();
-        } break;
-        case AccountTaskState::STATE_WORKING: {
-            data.accountState = AccountState::Unchecked;
-        } break;
-        case AccountTaskState::STATE_CREATED:
-        case AccountTaskState::STATE_SUCCEEDED: {
-            // Not reachable here, as they are not failures.
-        }
-    }
+    data.errorString = reason;
     m_currentTask.reset();
+    emit changed();
     emit activityChanged(false);
 }
 
 QString MinecraftAccount::displayName() const
 {
-    QString typeString;
-    switch (accountType()) {
-        case AccountType::MSA: {
-            typeString = tr("MSA", "Account type");
-        } break;
-        case AccountType::Elyby: {
-            typeString = tr("Ely.by", "Account type");
-        } break;
-        case AccountType::Offline: {
-            typeString = tr("Offline", "Account type");
-        } break;
-        case AccountType::Custom: {
-            const QUrl url(data.authUrl);
-            typeString = url.isValid() ? url.host() : tr("Custom", "Account type");
-        } break;
-        default: {
-            Q_ASSERT_X(false, "MinecraftAccount::displayName", "No type string mapping for current account type");
-            return {};
-        }
-    }
-    const QString nameWithType = QString("%1 [%2]").arg(profileName(), typeString);
-    if (const QList validStates{ AccountState::Unchecked, AccountState::Working, AccountState::Offline, AccountState::Online };
-        !validStates.contains(accountState())) {
-        return QString("⚠ %1").arg(nameWithType);
-    }
-    return nameWithType;
+    return QString("%1 [%2]").arg(profileName(), tr("Local", "Account type"));
 }
 
 bool MinecraftAccount::isActive() const

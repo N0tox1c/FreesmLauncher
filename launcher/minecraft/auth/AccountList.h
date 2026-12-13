@@ -135,19 +135,7 @@ class AccountList : public QAbstractListModel {
      */
     void fillQueue();
 
-   private slots:
-    void tryNext();
-
-    void authSucceeded();
-    void authFailed(QString reason);
-
    protected:
-    QList<QString> m_refreshQueue;
-    QSet<QString> m_explicitRefreshes;
-    QTimer* m_refreshTimer;
-    QTimer* m_nextTimer;
-    shared_qobject_ptr<AuthFlow> m_currentTask;
-
     /*!
      * Called whenever the list changes.
      * This emits the listChanged() signal and autosaves the list (if autosave is enabled).

@@ -58,7 +58,6 @@
 #include "launch/steps/TextPrint.h"
 
 #include "minecraft/auth/AccountList.h"
-#include "minecraft/launch/ApplyAuthPatch.h"
 #include "minecraft/launch/AutoInstallJava.h"
 #include "minecraft/launch/ClaimAccount.h"
 #include "minecraft/launch/CreateGameFolders.h"
@@ -1243,11 +1242,6 @@ LaunchTask* MinecraftInstance::createLaunchTask(AuthSessionPtr session, Minecraf
         process->appendStep(step);
     }
 
-    if (session->wants_ely_patch) {
-        process->appendStep(makeShared<ApplyAuthPatch>(pptr, m_runtimeContext, mode, ApplyAuthPatch::Stage::Ely));
-    } else if (session->wants_authlib_injector) {
-        process->appendStep(makeShared<ApplyAuthPatch>(pptr, m_runtimeContext, mode, ApplyAuthPatch::Stage::Injector));
-    }
 
     // if we aren't in offline mode
     if (session->launchMode != LaunchMode::Offline) {

@@ -32,19 +32,13 @@ class AuthFlow : public Task {
 
    protected:
     void succeed();
-    void nextStep();
 
    private slots:
     // NOTE: true -> non-terminal state, false -> terminal state
     bool changeState(AccountTaskState newState, QString reason = QString());
-    void stepFinished(AccountTaskState resultingState, QString message);
 
    private:
     AccountTaskState m_taskState = AccountTaskState::STATE_CREATED;
-    QList<AuthStep::Ptr> m_steps;
-    AuthStep::Ptr m_currentStep;
     AccountData* m_data = nullptr;
 
-    // for legacy auth
-    QString m_password;
 };

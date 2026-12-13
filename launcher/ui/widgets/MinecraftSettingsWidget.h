@@ -61,8 +61,6 @@ class MinecraftSettingsWidget : public QWidget {
     void saveSelectedLoaders();
     void saveDataPacksPath();
     void selectDataPacksFolder();
-    void chooseInjectorVersion();
-    void resetInjectorVersion();
 
    protected:
     MinecraftInstance* m_instance;
@@ -71,5 +69,4 @@ class MinecraftSettingsWidget : public QWidget {
     Ui::MinecraftSettingsWidget* m_ui;
     JavaSettingsWidget* m_javaSettings = nullptr;
     bool m_quickPlaySingleplayer = false;
-    QString m_injectorVersionToSave;
 };

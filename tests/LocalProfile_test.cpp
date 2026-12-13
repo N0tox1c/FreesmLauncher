@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QTemporaryDir>
+#include <QFile>
+#include <QTest>
+#include "minecraft/auth/MinecraftAccount.h"
+#include "minecraft/auth/AccountList.h"
+
+class LocalProfileTest : public QObject {
+    Q_OBJECT
+private slots:
+    void roundTrip()
+    {
+        auto profile = MinecraftAccount::createOffline("Steve");
+        QVERIFY(profile);
+        QCOMPARE(profile->profileId(), QString("5627dd98e6be3c21b8a8e92344183641"));
+        QCOMPARE(profile->accountState(), AccountState::Offline);
+        QVERIFY(!profile->shouldRefresh());
+        auto json = profile->saveToJson();
+        QVERIFY(!json.contains("msa"));
+        QVERIFY(!json.contains("ygg"));
+        QVERIFY(!json.contains("entitlement"));
+        auto loaded = MinecraftAccount::loadFromJsonV3(json);
+        QVERIFY(loaded);
+        QCOMPARE(loaded->profileName(), profile->profileName());
+        QCOMPARE(loaded->profileId(), profile->profileId());
+        auto session = std::make_shared<AuthSession>();
+        profile->fillSession(session, nullptr);
+        QCOMPARE(session->player_name, QString("Steve"));
+        QCOMPARE(session->access_token, QString("0"));
+        QCOMPARE(session->account_type, QString("offline"));
+        QVERIFY(!session->wants_authlib_injector);
+        QVERIFY(!session->wants_ely_patch);
+    }
+
+    void rejectsRemoteProfiles()
+    {
+        auto profile = MinecraftAccount::createOffline("Player");
+        QVERIFY(profile);
+        auto json = profile->saveToJson();
+        for (const QString type : {QString("MSA"), QString("Elyby"), QString("Custom")}) {
+            json["type"] = type;
+            QVERIFY(!MinecraftAccount::loadFromJsonV3(json));
+        }
+        QVERIFY(!MinecraftAccount::createOffline(" "));
+    }
+
+    void listPersistence()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto path = directory.filePath("local-accounts.json");
+        AccountList list;
+        list.setListFilePath(path, true);
+        auto first = MinecraftAccount::createOffline("PlayerOne");
+        auto second = MinecraftAccount::createOffline("PlayerTwo");
+        list.addAccount(first);
+        list.addAccount(second);
+        list.setDefaultAccount(second);
+        QVERIFY(list.saveList());
+        AccountList restored;
+        restored.setListFilePath(path);
+        QVERIFY(restored.loadList());
+        QCOMPARE(restored.count(), 2);
+        QVERIFY(restored.defaultAccount());
+        QCOMPARE(restored.defaultAccount()->profileName(), QString("PlayerTwo"));
+        QVERIFY(restored.loadList());
+        QCOMPARE(restored.count(), 2);
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto bytes = file.readAll();
+        QVERIFY(!bytes.contains("refresh_token"));
+        QVERIFY(!bytes.contains("entitlement"));
+    }
+};
+QTEST_GUILESS_MAIN(LocalProfileTest)
+#include "LocalProfile_test.moc"

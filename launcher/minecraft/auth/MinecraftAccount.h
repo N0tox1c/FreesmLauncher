@@ -84,16 +84,10 @@ class MinecraftAccount : public QObject, public Usable {
     //! Default constructor
     explicit MinecraftAccount(QObject* parent = 0);
 
-    static MinecraftAccountPtr createBlankMSA();
 
     static MinecraftAccountPtr createOffline(const QString& username);
 
-    static MinecraftAccountPtr createBlankElyby();
 
-    static MinecraftAccountPtr createCustom(const QString& login,
-                                            const QString& authUrl,
-                                            const QString& loginUrl,
-                                            const QString& refreshUrl);
 
     static MinecraftAccountPtr loadFromJsonV3(const QJsonObject& json);
 
@@ -125,47 +119,12 @@ class MinecraftAccount : public QObject, public Usable {
 
     AccountType accountType() const noexcept { return data.type; }
 
-    bool ownsMinecraft() const { return data.type != AccountType::MSA || data.minecraftEntitlement.ownsMinecraft; }
 
     bool hasProfile() const { return data.profileId().size() != 0; }
 
-    QString typeString() const
-    {
-        switch (data.type) {
-            case AccountType::MSA: {
-                return "msa";
-            } break;
-            case AccountType::Offline: {
-                return "offline";
-            } break;
-            case AccountType::Elyby: {
-                return "elyby";
-            } break;
-            case AccountType::Custom: {
-                return "custom";
-            } break;
-            default: {
-                return "unknown";
-            }
-        }
-    }
+    QString typeString() const { return QStringLiteral("offline"); }
 
-    QString sessionTypeString() const
-    {
-        switch (data.type) {
-            case AccountType::MSA:
-            case AccountType::Elyby:
-            case AccountType::Custom: {
-                return "msa";
-            }
-            case AccountType::Offline: {
-                return "offline";
-            }
-            default: {
-                return "unknown";
-            }
-        }
-    }
+    QString sessionTypeString() const { return QStringLiteral("offline"); }
 
     QPixmap getFace(int width = 64, int height = 64) const;
 
