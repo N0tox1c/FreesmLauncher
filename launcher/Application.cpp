@@ -1095,12 +1095,16 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
                 const auto old = QJsonDocument::fromJson(legacy.readAll());
                 if (old.isObject() && old.object().value("formatVersion").toInt() == 3) {
                     auto root = old.object();
-                    if (m_accounts->loadV3(root))
+                    if (m_accounts->loadV3(root, true))
                         m_accounts->saveList();
                 }
             }
-        } else {
-            m_accounts->loadList();
+        } else if (QFileInfo::exists("local-accounts.json")) {
+            if (!m_accounts->loadList()) {
+                QMessageBox::warning(nullptr, tr("Local profiles"),
+                    tr("The local-accounts.json file could not be read. It has been preserved. "
+                       "Profile changes will not be saved until the file is repaired or moved and the launcher is restarted."));
+            }
         }
         qInfo() << "<> Accounts loaded.";
     }

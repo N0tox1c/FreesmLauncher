@@ -93,7 +93,7 @@ class AccountList : public QAbstractListModel {
     void setListFilePath(QString path, bool autosave = false);
 
     bool loadList();
-    bool loadV3(QJsonObject& root);
+    bool loadV3(QJsonObject& root, bool importLegacy = false);
     bool saveList();
 
     MinecraftAccountPtr defaultAccount() const;
@@ -151,4 +151,5 @@ class AccountList : public QAbstractListModel {
      * Ignored if m_listFilePath is blank.
      */
     bool m_autosave = false;
+    bool m_writeBlocked = false;
 };

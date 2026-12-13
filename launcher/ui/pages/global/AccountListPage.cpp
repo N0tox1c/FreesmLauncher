@@ -129,6 +129,10 @@ void AccountListPage::on_actionAddOffline_triggered()
     }
 
     if (const MinecraftAccountPtr account = MinecraftAccount::createOffline(dialog.getUsername())) {
+        if (m_accounts->getAccountByProfileName(account->profileName())) {
+            QMessageBox::information(this, tr("Local profile"), tr("This local profile already exists."));
+            return;
+        }
         m_accounts->addAccount(account);
         if (m_accounts->count() == 1) {
             m_accounts->setDefaultAccount(account);
@@ -180,7 +184,7 @@ void AccountListPage::updateButtonStates()
     if (hasSelection) {
         QModelIndex selected = selection.first();
         MinecraftAccountPtr account = selected.data(AccountList::PointerRole).value<MinecraftAccountPtr>();
-        accountIsReady = !account->isActive();
+        accountIsReady = account && !account->isActive() && !account->isInUse();
 
         accountCanMoveUp = selected.row() > 0;
         int indexOfLast = m_accounts->count() - 1;
@@ -198,7 +202,7 @@ void AccountListPage::updateButtonStates()
     }
     ui->actionMoveUp->setEnabled(accountCanMoveUp);
     ui->actionMoveDown->setEnabled(accountCanMoveDown);
-    ui->listView->resizeColumnToContents(3);
+    ui->listView->resizeColumnToContents(AccountList::StatusColumn);
 }
 
 

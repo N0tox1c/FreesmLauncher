@@ -61,7 +61,7 @@ MinecraftAccount::MinecraftAccount(QObject* parent) : QObject(parent)
 MinecraftAccountPtr MinecraftAccount::loadFromJsonV3(const QJsonObject& json)
 {
     MinecraftAccountPtr account(new MinecraftAccount());
-    if (account->data.resumeStateFromV3(json)) {
+    if (account->data.resumeStateFromV3(json) && isUsableLocalName(account->data.minecraftProfile.name)) {
         account->data.minecraftProfile.id = uuidFromUsername(account->data.minecraftProfile.name).toString(QUuid::Id128);
         return account;
     }
@@ -69,9 +69,23 @@ MinecraftAccountPtr MinecraftAccount::loadFromJsonV3(const QJsonObject& json)
 }
 
 
-MinecraftAccountPtr MinecraftAccount::createOffline(const QString& username)
+bool MinecraftAccount::isUsableLocalName(const QString& username)
 {
     if (username.trimmed().isEmpty())
+        return false;
+    // Keep the upstream opt-in for nonstandard nicknames, but never allow control
+    // characters or line separators into the legacy line-based launch protocol.
+    for (const auto ch : username) {
+        const auto cp = ch.unicode();
+        if (cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) || cp == 0x2028 || cp == 0x2029)
+            return false;
+    }
+    return true;
+}
+
+MinecraftAccountPtr MinecraftAccount::createOffline(const QString& username)
+{
+    if (!isUsableLocalName(username))
         return nullptr;
     auto account = makeShared<MinecraftAccount>();
     account->data.type = AccountType::Offline;

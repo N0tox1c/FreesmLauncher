@@ -17,6 +17,7 @@
  */
 
 #include "ChooseOfflineNameDialog.h"
+#include "minecraft/auth/MinecraftAccount.h"
 
 #include <QPushButton>
 #include <QRegularExpression>
@@ -60,7 +61,8 @@ void ChooseOfflineNameDialog::setUsername(const QString& username) const
 
 void ChooseOfflineNameDialog::updateAcceptAllowed(const QString& username) const
 {
-    const bool allowed = ui->allowInvalidUsernames->isChecked() ? !username.isEmpty() : ui->usernameTextBox->hasAcceptableInput();
+    const bool allowed = MinecraftAccount::isUsableLocalName(username) &&
+        (ui->allowInvalidUsernames->isChecked() || ui->usernameTextBox->hasAcceptableInput());
     ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(allowed);
 }
 
@@ -87,7 +89,7 @@ void ChooseOfflineNameDialog::on_randomCharUser_clicked()
        randomString.append(nextChar);
     }
     ui->usernameTextBox->setText(randomString);
-    ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(true);
+    updateAcceptAllowed(getUsername());
 }
 
 void ChooseOfflineNameDialog::on_randomFullUser_clicked()
@@ -99,7 +101,7 @@ void ChooseOfflineNameDialog::on_randomFullUser_clicked()
     int indexFirstPossibleHalf = QRandomGenerator::global()->bounded(UsernameArrayLength);
     int indexSecondPossibleHalf = QRandomGenerator::global()->bounded(UsernameArrayLength);
     QString GeneratedUsername = PossibleUsernameHalves[indexFirstPossibleHalf] + PossibleUsernameHalves[indexSecondPossibleHalf];
-    ui->usernameTextBox->setText(GeneratedUsername);
-    ui->buttonBox->button(QDialogButtonBox::Ok)->setEnabled(true);
+    ui->usernameTextBox->setText(GeneratedUsername.left(16));
+    updateAcceptAllowed(getUsername());
 }
 

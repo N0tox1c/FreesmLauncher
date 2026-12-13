@@ -42,6 +42,7 @@
 #include <QPair>
 #include <QPixmap>
 #include <QString>
+#include <QUuid>
 
 #include "AccountData.h"
 #include "AuthSession.h"
@@ -66,6 +67,7 @@ class MinecraftAccount : public QObject, public Usable {
     explicit MinecraftAccount(QObject* parent = 0);
 
 
+    static bool isUsableLocalName(const QString& username);
     static MinecraftAccountPtr createOffline(const QString& username);
 
 

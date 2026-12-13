@@ -656,7 +656,6 @@ void MainWindow::repopulateAccountsMenu()
     auto accounts = APPLICATION->accounts();
     MinecraftAccountPtr defaultAccount = accounts->defaultAccount();
 
-    ui->actionManageSkins->setVisible(false);
 
     QString active_profileId = "";
     if (defaultAccount) {
@@ -1429,10 +1428,6 @@ void MainWindow::on_actionEditInstance_triggered()
     }
 }
 
-void MainWindow::on_actionManageSkins_triggered()
-{
-    // No remote skin service is used by local profiles.
-}
 
 void MainWindow::on_actionManageAccounts_triggered()
 {

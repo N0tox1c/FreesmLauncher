@@ -153,6 +153,10 @@ void LaunchController::login()
     } else {
         m_accountToUse->fillSession(m_session, m_instance->settings());
         if (m_actualLaunchMode == LaunchMode::Offline && !m_offlineName.isEmpty()) {
+            if (!MinecraftAccount::isUsableLocalName(m_offlineName)) {
+                emitFailed(tr("Invalid local player name."));
+                return;
+            }
             m_session->MakeOffline(m_offlineName);
             m_session->uuid = MinecraftAccount::uuidFromUsername(m_offlineName).toString(QUuid::Id128);
         }

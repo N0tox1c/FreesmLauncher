@@ -44,6 +44,9 @@ private slots:
             QVERIFY(!MinecraftAccount::loadFromJsonV3(json));
         }
         QVERIFY(!MinecraftAccount::createOffline(" "));
+        QVERIFY(!MinecraftAccount::createOffline("Player\nOther"));
+        QVERIFY(!MinecraftAccount::createOffline(QString("Player") + QChar(0x2028)));
+        QVERIFY(MinecraftAccount::createOffline("Local_User"));
     }
 
     void legacyImport()
@@ -57,13 +60,48 @@ private slots:
         remote["type"] = "MSA";
         QJsonObject root{{"formatVersion", 3}, {"accounts", QJsonArray{remote, local, local}}};
         AccountList list;
-        QVERIFY(list.loadV3(root));
+        QVERIFY(list.loadV3(root, true));
         QCOMPARE(list.count(), 1);
         QVERIFY(list.defaultAccount());
         QCOMPARE(list.defaultAccount()->profileName(), QString("LocalUser"));
         QVERIFY(!list.at(0)->saveToJson().contains("ygg"));
         QVERIFY(!AccountIdentifier(profile->profileId(), "msa").isValid());
         QVERIFY(!AccountIdentifier(profile->profileId(), "offline", "https://example.invalid").isValid());
+    }
+
+    void corruptStoreIsPreserved()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto path = directory.filePath("local-accounts.json");
+        const QByteArray original("{ invalid json");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(original), original.size());
+        file.close();
+        AccountList list;
+        list.setListFilePath(path, true);
+        QVERIFY(!list.loadList());
+        list.addAccount(MinecraftAccount::createOffline("Player"));
+        QVERIFY(!list.saveList());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), original);
+    }
+
+    void rejectsMalformedLocalStoreWithoutReset()
+    {
+        AccountList list;
+        auto profile = MinecraftAccount::createOffline("Player");
+        list.addAccount(profile);
+        list.setDefaultAccount(profile);
+        auto invalid = profile->saveToJson();
+        invalid["type"] = "MSA";
+        QJsonObject root{{"formatVersion", 3}, {"accounts", QJsonArray{invalid}}};
+        QVERIFY(!list.loadV3(root));
+        QCOMPARE(list.count(), 1);
+        QCOMPARE(list.defaultAccount()->profileName(), QString("Player"));
+        QVERIFY(!list.at(-1));
+        QVERIFY(!list.at(1));
     }
 
     void listPersistence()
